@@ -1,4 +1,4 @@
-// GakuCode レッスンデータ（Web 50 + Python 50 = 100レッスン）。
+// GakuCode レッスンデータ（Web 100 + Python 100 = 200レッスン）。
 // QUREO（テキストプログラミング）のスモールステップ構成を参考に、教材は完全オリジナル。
 window.GAKUCODE_LESSONS = {
  "web": [
@@ -1651,6 +1651,1656 @@ window.GAKUCODE_LESSONS = {
     ],
     "answerIndex": 0
    }
+  },
+  {
+   "id": "web-51",
+   "num": 51,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "キーボードでキャラクターを動かす",
+   "guide": "ナビ「ゲーム章の始まりだよ。まずは矢印キーでキャラクターを動かそう。キーが押されたら座標を変えて、画面に反映する。これがゲームの基本の動きだよ。」",
+   "mission": "ミッション：ArrowDownキーでも下に動くように、キー判定を追加しよう",
+   "chips": [
+    "keydown",
+    "座標",
+    "イベント",
+    "移動"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  #stage{position:relative;width:320px;height:200px;background:#eef6ff;border-radius:12px}\n  #hero{position:absolute;left:20px;top:20px;font-size:32px}\n</style>\n<div id=\"stage\"><div id=\"hero\">🐱</div></div>\n<p>プレビューをクリックしてから矢印キーを押してね</p>\n<script>\n  let x=20, y=20;\n  const hero=document.getElementById('hero');\n  document.addEventListener('keydown', e=>{\n    if(e.key==='ArrowRight') x=x+10;\n    if(e.key==='ArrowLeft') x=x-10;\n    if(e.key==='ArrowUp') y=y-10;\n    // ここに ArrowDown の処理を追加しよう\n    hero.style.left=x+'px';\n    hero.style.top=y+'px';\n  });\n</script>",
+   "check": "ArrowDown[\\s\\S]{0,40}y\\s*=\\s*y\\s*\\+\\s*10",
+   "hint": "ヒント：if(e.key==='ArrowDown') y=y+10; を追加します。下方向はyが増えます。",
+   "steps": [
+    "プレビューをクリックして矢印キーで動かす",
+    "上下左右の座標の変化を確認する",
+    "ArrowDownの判定を追加する",
+    "4方向に動くか試す"
+   ],
+   "quiz": {
+    "q": "下方向に動かすとき、y座標はどうなる？",
+    "options": [
+     "増える",
+     "減る",
+     "0になる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-52",
+   "num": 52,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "壁で止まる当たり判定",
+   "guide": "ナビ「キャラクターが画面の外へ出てしまうのは困るよね。座標に上限と下限を決めて、壁で止まるようにするのが当たり判定の第一歩だよ。」",
+   "mission": "ミッション：右端（xが280より大きい）でも止まるように上限を追加しよう",
+   "chips": [
+    "当たり判定",
+    "上限",
+    "Math.min",
+    "範囲"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  #stage{position:relative;width:320px;height:160px;background:#fff7e6;border-radius:12px}\n  #hero{position:absolute;left:20px;top:60px;font-size:32px}\n</style>\n<div id=\"stage\"><div id=\"hero\">🚗</div></div>\n<p>矢印キーで動かして、左端では止まることを確認してね</p>\n<script>\n  let x=20;\n  const hero=document.getElementById('hero');\n  document.addEventListener('keydown', e=>{\n    if(e.key==='ArrowRight') x=x+10;\n    if(e.key==='ArrowLeft') x=x-10;\n    x=Math.max(0,x); // 左の壁\n    // ここに右の壁（上限280）を追加しよう\n    hero.style.left=x+'px';\n  });\n</script>",
+   "check": "Math\\.min\\(\\s*280\\s*,\\s*x\\s*\\)",
+   "hint": "ヒント：x=Math.min(280,x); と書くと、xは280を超えません。",
+   "steps": [
+    "右へ進み続けて画面外に出ることを確認する",
+    "Math.maxで左の壁を作っている行を読む",
+    "Math.minで右の壁を追加する",
+    "両端で止まるか試す"
+   ],
+   "quiz": {
+    "q": "Math.min(280, x) の結果は？",
+    "options": [
+     "280とxの小さい方",
+     "280とxの大きい方",
+     "いつも280"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-53",
+   "num": 53,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "アイテムを取ってスコアアップ",
+   "guide": "ナビ「ゲームらしく、アイテムに触れたらスコアが増える仕組みを作ろう。2つの物の座標が近いかどうかで『触れた』を判定するよ。」",
+   "mission": "ミッション：スコアが10点増えるようにし、取ったアイテムは別の場所へ移動させよう",
+   "chips": [
+    "スコア",
+    "距離判定",
+    "Math.abs",
+    "再配置"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  #stage{position:relative;width:320px;height:200px;background:#eefbf0;border-radius:12px}\n  #hero,#item{position:absolute;font-size:30px}\n  #hero{left:20px;top:80px} #item{left:200px;top:80px}\n</style>\n<p>スコア：<span id=\"score\">0</span></p>\n<div id=\"stage\"><div id=\"hero\">🐶</div><div id=\"item\">🍎</div></div>\n<script>\n  let x=20, score=0;\n  const hero=document.getElementById('hero'), item=document.getElementById('item');\n  document.addEventListener('keydown', e=>{\n    if(e.key==='ArrowRight') x=x+10;\n    if(e.key==='ArrowLeft') x=x-10;\n    hero.style.left=x+'px';\n    if(Math.abs(x-200)<25){\n      // ここでスコアを10増やして表示し、アイテムを左端近くへ移そう\n    }\n  });\n</script>",
+   "check": "score\\s*=\\s*score\\s*\\+\\s*10[\\s\\S]*item\\.style\\.left",
+   "hint": "ヒント：score=score+10; のあと score表示を更新し、item.style.left='40px'; のように移します。判定の200も合わせて変えると本格的です。",
+   "steps": [
+    "右へ進んでりんごに近づく",
+    "Math.absで距離を見ていることを確認する",
+    "スコア加算と表示更新を追加する",
+    "アイテムの移動も追加して試す"
+   ],
+   "quiz": {
+    "q": "Math.abs(x-200) が表すものは？",
+    "options": [
+     "xと200の距離",
+     "xと200の合計",
+     "xの2倍"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-54",
+   "num": 54,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "敵が左右に動く",
+   "guide": "ナビ「敵は自分で動いてほしいよね。タイマーで少しずつ座標を変え、端に着いたら向きを反転させる。これでパトロールする敵の完成だよ。」",
+   "mission": "ミッション：敵の速さを2倍（1回に8px移動）にし、右端を280にしよう",
+   "chips": [
+    "setInterval",
+    "向き",
+    "反転",
+    "自動移動"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  #stage{position:relative;width:320px;height:140px;background:#f3efff;border-radius:12px}\n  #enemy{position:absolute;left:0;top:50px;font-size:32px}\n</style>\n<div id=\"stage\"><div id=\"enemy\">👾</div></div>\n<script>\n  let ex=0, dir=1;\n  const enemy=document.getElementById('enemy');\n  setInterval(()=>{\n    ex=ex+dir*4;\n    if(ex>260 || ex<0) dir=dir*-1;\n    enemy.style.left=ex+'px';\n  },50);\n</script>",
+   "check": "dir\\s*\\*\\s*8[\\s\\S]*ex\\s*>\\s*280|ex\\s*>\\s*280[\\s\\S]*dir\\s*\\*\\s*8",
+   "hint": "ヒント：ex=ex+dir*8; と if(ex>280 || ex<0) の2か所を変更します。",
+   "steps": [
+    "敵が往復する様子を見る",
+    "dirが反転する条件を読む",
+    "速さと右端を変更する",
+    "動きが速くなったか確認する"
+   ],
+   "quiz": {
+    "q": "dir=dir*-1 は何をしている？",
+    "options": [
+     "向きを反転する",
+     "敵を消す",
+     "速さを0にする"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-55",
+   "num": 55,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "敵に触れたらゲームオーバー",
+   "guide": "ナビ「敵に触れたら終わり、というルールを入れよう。触れた判定ができたら、タイマーを止めてメッセージを出すのがポイントだよ。」",
+   "mission": "ミッション：触れたときに「ゲームオーバー！」と表示し、タイマーを止めよう",
+   "chips": [
+    "ゲームオーバー",
+    "clearInterval",
+    "判定",
+    "メッセージ"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  #stage{position:relative;width:320px;height:160px;background:#ffeef2;border-radius:12px}\n  #hero,#enemy{position:absolute;font-size:30px;top:60px}\n  #hero{left:140px} #enemy{left:0}\n</style>\n<div id=\"stage\"><div id=\"hero\">🐱</div><div id=\"enemy\">👾</div></div>\n<p id=\"msg\">敵が近づいてくるよ</p>\n<script>\n  let ex=0;\n  const enemy=document.getElementById('enemy'), msg=document.getElementById('msg');\n  const timer=setInterval(()=>{\n    ex=ex+4;\n    enemy.style.left=ex+'px';\n    if(Math.abs(ex-140)<25){\n      // ここでメッセージ表示とタイマー停止をしよう\n    }\n  },50);\n</script>",
+   "check": "ゲームオーバー[\\s\\S]*clearInterval\\(\\s*timer\\s*\\)|clearInterval\\(\\s*timer\\s*\\)[\\s\\S]*ゲームオーバー",
+   "hint": "ヒント：msg.textContent='ゲームオーバー！'; と clearInterval(timer); を判定の中に書きます。",
+   "steps": [
+    "敵が猫に触れるまで待つ",
+    "判定の条件を読む",
+    "メッセージと停止を追加する",
+    "触れた瞬間に止まるか確認する"
+   ],
+   "quiz": {
+    "q": "setIntervalを止める命令は？",
+    "options": [
+     "clearInterval",
+     "stopTimer",
+     "endInterval"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-56",
+   "num": 56,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "ステージを進める",
+   "guide": "ナビ「アイテムを全部取ったら次のステージへ。ステージ番号を持っておいて、条件を満たしたら番号を増やして配置をリセットする作りだよ。」",
+   "mission": "ミッション：ステージが2になったら「ステージ2 スタート！」と表示しよう",
+   "chips": [
+    "ステージ",
+    "リセット",
+    "条件達成",
+    "状態管理"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  #stage{position:relative;width:320px;height:160px;background:#e8f6ff;border-radius:12px}\n  #hero{position:absolute;left:10px;top:60px;font-size:30px}\n</style>\n<p>ステージ：<span id=\"st\">1</span>　取った数：<span id=\"got\">0</span>/3</p>\n<div id=\"stage\"><div id=\"hero\">🏃</div></div>\n<p id=\"msg\"></p>\n<button id=\"take\">アイテムを取る</button>\n<script>\n  let stage=1, got=0;\n  const st=document.getElementById('st'), gotEl=document.getElementById('got'), msg=document.getElementById('msg');\n  document.getElementById('take').onclick=()=>{\n    got=got+1;\n    if(got>=3){\n      stage=stage+1; got=0;\n      // ここでステージ2のメッセージを表示しよう\n    }\n    st.textContent=stage; gotEl.textContent=got;\n  };\n</script>",
+   "check": "stage\\s*===?\\s*2[\\s\\S]*ステージ2|ステージ2[\\s\\S]*stage\\s*===?\\s*2",
+   "hint": "ヒント：if(stage===2) msg.textContent='ステージ2 スタート！'; を追加します。",
+   "steps": [
+    "ボタンを3回押してステージが進むのを見る",
+    "gotとstageの変化を読む",
+    "ステージ2のメッセージを追加する",
+    "もう一度3回押して確認する"
+   ],
+   "quiz": {
+    "q": "ステージを進めたあと got=0 にする理由は？",
+    "options": [
+     "次のステージ用に数え直すため",
+     "表示を消すため",
+     "ボタンを止めるため"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-57",
+   "num": 57,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "制限時間カウントダウン",
+   "guide": "ナビ「制限時間があると緊張感が出るね。1秒ごとに残り時間を減らし、0になったら終了。タイマーの応用だよ。」",
+   "mission": "ミッション：残り5秒以下になったら文字を赤くしよう",
+   "chips": [
+    "カウントダウン",
+    "制限時間",
+    "色変更",
+    "終了判定"
+   ],
+   "file": "index.html",
+   "code": "<p>残り時間：<span id=\"time\">10</span>秒</p>\n<p id=\"msg\">スタート！</p>\n<script>\n  let left=10;\n  const timeEl=document.getElementById('time'), msg=document.getElementById('msg');\n  const timer=setInterval(()=>{\n    left=left-1;\n    timeEl.textContent=left;\n    // ここで残り5秒以下のとき赤くしよう\n    if(left<=0){\n      clearInterval(timer);\n      msg.textContent='時間切れ！';\n    }\n  },1000);\n</script>",
+   "check": "left\\s*<=\\s*5[\\s\\S]{0,80}style\\.color\\s*=\\s*['\\\"]red['\\\"]",
+   "hint": "ヒント：if(left<=5) timeEl.style.color='red'; を追加します。",
+   "steps": [
+    "カウントダウンを見る",
+    "leftが減る仕組みを読む",
+    "5秒以下で赤くする処理を追加する",
+    "色が変わるタイミングを確認する"
+   ],
+   "quiz": {
+    "q": "setIntervalの1000は何を表す？",
+    "options": [
+     "1秒ごとの間隔（ミリ秒）",
+     "繰り返し回数",
+     "文字の大きさ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-58",
+   "num": 58,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "ライフと残機",
+   "guide": "ナビ「一度触れたら終わり、だと厳しいよね。ライフを持たせて、減ったら表示を更新し、0でゲームオーバーにする作りを学ぼう。」",
+   "mission": "ミッション：ライフが0になったら「ゲームオーバー」と表示し、ボタンを押せなくしよう",
+   "chips": [
+    "ライフ",
+    "残機",
+    "disabled",
+    "状態"
+   ],
+   "file": "index.html",
+   "code": "<p>ライフ：<span id=\"life\">❤️❤️❤️</span></p>\n<p id=\"msg\">敵に触れるとライフが減るよ</p>\n<button id=\"hit\">敵に触れた！</button>\n<script>\n  let life=3;\n  const lifeEl=document.getElementById('life'), msg=document.getElementById('msg'), btn=document.getElementById('hit');\n  btn.onclick=()=>{\n    life=life-1;\n    lifeEl.textContent='❤️'.repeat(Math.max(0,life));\n    // ここでライフ0の処理を追加しよう\n  };\n</script>",
+   "check": "life\\s*<=\\s*0[\\s\\S]*ゲームオーバー[\\s\\S]*disabled\\s*=\\s*true|life\\s*<=\\s*0[\\s\\S]*disabled\\s*=\\s*true[\\s\\S]*ゲームオーバー",
+   "hint": "ヒント：if(life<=0){ msg.textContent='ゲームオーバー'; btn.disabled=true; } を追加します。",
+   "steps": [
+    "ボタンを押してハートが減るのを見る",
+    "repeatでハートを表示している行を読む",
+    "ライフ0の処理を追加する",
+    "3回押して止まるか確認する"
+   ],
+   "quiz": {
+    "q": "'❤️'.repeat(2) の結果は？",
+    "options": [
+     "❤️❤️",
+     "❤️2",
+     "2❤️"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-59",
+   "num": 59,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "ハイスコアを保存する",
+   "guide": "ナビ「ハイスコアはブラウザを閉じても残したいよね。localStorageに保存して、次に開いたとき読み出す。これで記録が残るゲームになるよ。」",
+   "mission": "ミッション：スコアがハイスコアを超えたときだけ、localStorageに保存しよう",
+   "chips": [
+    "localStorage",
+    "ハイスコア",
+    "保存",
+    "比較"
+   ],
+   "file": "index.html",
+   "code": "<p>スコア：<span id=\"score\">0</span>　ハイスコア：<span id=\"high\">0</span></p>\n<button id=\"point\">+10点</button>\n<button id=\"finish\">ゲーム終了</button>\n<script>\n  let score=0;\n  let high=Number(localStorage.getItem('gakucode-high')||0);\n  const scoreEl=document.getElementById('score'), highEl=document.getElementById('high');\n  highEl.textContent=high;\n  document.getElementById('point').onclick=()=>{ score=score+10; scoreEl.textContent=score; };\n  document.getElementById('finish').onclick=()=>{\n    // ここで記録更新のときだけ保存しよう\n  };\n</script>",
+   "check": "score\\s*>\\s*high[\\s\\S]*localStorage\\.setItem\\(\\s*['\\\"]gakucode-high['\\\"]",
+   "hint": "ヒント：if(score>high){ high=score; localStorage.setItem('gakucode-high',high); highEl.textContent=high; } と書きます。",
+   "steps": [
+    "点を取って終了ボタンを押す",
+    "getItemで読み出している行を読む",
+    "記録更新時の保存を追加する",
+    "再実行してハイスコアが残るか確認する"
+   ],
+   "quiz": {
+    "q": "localStorageに保存したデータは？",
+    "options": [
+     "ブラウザを閉じても残る",
+     "すぐ消える",
+     "サーバーに送られる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-60",
+   "num": 60,
+   "chapter": "章8 ゲーム開発応用",
+   "title": "ゲームを完成させる（総合）",
+   "guide": "ナビ「章8のまとめだよ。移動・アイテム・スコア・制限時間を組み合わせた小さなゲームを完成させよう。部品を組み合わせるのが作品づくりの力だよ。」",
+   "mission": "ミッション：制限時間内に3個取れたら「クリア！」と表示しよう",
+   "chips": [
+    "総合",
+    "組み合わせ",
+    "クリア判定",
+    "完成"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  #stage{position:relative;width:320px;height:180px;background:#eef6ff;border-radius:12px}\n  #hero,#item{position:absolute;font-size:28px;top:70px}\n  #hero{left:10px} #item{left:150px}\n</style>\n<p>取った数：<span id=\"got\">0</span>/3　残り：<span id=\"time\">15</span>秒</p>\n<div id=\"stage\"><div id=\"hero\">🐱</div><div id=\"item\">⭐</div></div>\n<p id=\"msg\">矢印キーで星を取りに行こう</p>\n<script>\n  let x=10, got=0, left=15, itemX=150;\n  const hero=document.getElementById('hero'), item=document.getElementById('item');\n  const gotEl=document.getElementById('got'), timeEl=document.getElementById('time'), msg=document.getElementById('msg');\n  document.addEventListener('keydown', e=>{\n    if(e.key==='ArrowRight') x=x+10;\n    if(e.key==='ArrowLeft') x=x-10;\n    x=Math.max(0,Math.min(280,x));\n    hero.style.left=x+'px';\n    if(Math.abs(x-itemX)<25){\n      got=got+1; gotEl.textContent=got;\n      itemX=40+Math.random()*240; item.style.left=itemX+'px';\n      // ここで3個取れたらクリア表示をしよう\n    }\n  });\n  const timer=setInterval(()=>{\n    left=left-1; timeEl.textContent=left;\n    if(left<=0){ clearInterval(timer); msg.textContent='時間切れ…'; }\n  },1000);\n</script>",
+   "check": "got\\s*>=\\s*3[\\s\\S]*クリア",
+   "hint": "ヒント：if(got>=3){ msg.textContent='クリア！'; clearInterval(timer); } を追加します。",
+   "steps": [
+    "星を取って数が増えるのを確認する",
+    "移動・判定・時間の部品を見分ける",
+    "クリア判定を追加する",
+    "15秒以内に3個取って試す"
+   ],
+   "quiz": {
+    "q": "部品を組み合わせて作品を作るとき大切なのは？",
+    "options": [
+     "各部品の役割を分けて考える",
+     "全部1行に書く",
+     "変数を使わない"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-61",
+   "num": 61,
+   "chapter": "章9 実用Webアプリ",
+   "title": "カレンダーを表示する",
+   "guide": "ナビ「実用アプリ章だよ。まずは今月のカレンダーを表で表示しよう。日付の計算はDateに任せて、並べ方を工夫するのがポイントだよ。」",
+   "mission": "ミッション：今日の日付のマスに背景色を付けて目立たせよう",
+   "chips": [
+    "Date",
+    "カレンダー",
+    "表",
+    "今日"
+   ],
+   "file": "index.html",
+   "code": "<style> td{border:1px solid #ccc;padding:8px;text-align:center} .today{background:#ffe08a;font-weight:bold} </style>\n<h2 id=\"title\"></h2>\n<table id=\"cal\"></table>\n<script>\n  const now=new Date();\n  const year=now.getFullYear(), month=now.getMonth();\n  document.getElementById('title').textContent=year+'年'+(month+1)+'月';\n  const last=new Date(year,month+1,0).getDate();\n  let html='<tr><th>日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th>土</th></tr><tr>';\n  const firstDay=new Date(year,month,1).getDay();\n  for(let i=0;i<firstDay;i++) html+='<td></td>';\n  for(let d=1;d<=last;d++){\n    // ここで今日の日付なら class='today' を付けよう\n    html+='<td>'+d+'</td>';\n    if((firstDay+d)%7===0) html+='</tr><tr>';\n  }\n  html+='</tr>';\n  document.getElementById('cal').innerHTML=html;\n</script>",
+   "check": "d\\s*===?\\s*now\\.getDate\\(\\)[\\s\\S]{0,120}today",
+   "hint": "ヒント：const cls=(d===now.getDate()) ? \" class='today'\" : ''; として '<td'+cls+'>' と組み立てます。",
+   "steps": [
+    "カレンダーが表示されるのを確認する",
+    "月の最終日を求める行を読む",
+    "今日のマスにclassを付ける",
+    "今日が色付くか確認する"
+   ],
+   "quiz": {
+    "q": "new Date(year, month+1, 0).getDate() は何を求める？",
+    "options": [
+     "その月の最終日",
+     "来月の1日",
+     "今日の曜日"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-62",
+   "num": 62,
+   "chapter": "章9 実用Webアプリ",
+   "title": "予定をカレンダーに付ける",
+   "guide": "ナビ「予定を日付ごとに持っておくと、カレンダーに表示できるよ。オブジェクトのキーを日付にするのがコツだよ。」",
+   "mission": "ミッション：15日に「発表会」の予定を追加して表示しよう",
+   "chips": [
+    "オブジェクト",
+    "予定",
+    "キー",
+    "表示"
+   ],
+   "file": "index.html",
+   "code": "<style> .day{border:1px solid #ddd;border-radius:8px;padding:8px;margin:6px 0} .plan{color:#2563eb;font-weight:bold} </style>\n<div id=\"list\"></div>\n<script>\n  const plans={ 3:'部活の試合', 10:'小テスト', 20:'遠足' };\n  // ここに15日の予定を追加しよう\n  let html='';\n  for(let d=1;d<=31;d++){\n    if(plans[d]) html+=\"<div class='day'>\"+d+\"日 <span class='plan'>\"+plans[d]+\"</span></div>\";\n  }\n  document.getElementById('list').innerHTML=html;\n</script>",
+   "check": "plans\\[\\s*15\\s*\\]\\s*=\\s*['\\\"]発表会['\\\"]|15\\s*:\\s*['\\\"]発表会['\\\"]",
+   "hint": "ヒント：plans[15]='発表会'; を表示の前に追加するか、最初のオブジェクトに 15:'発表会' を足します。",
+   "steps": [
+    "予定が日付順に表示されるのを見る",
+    "plans[d]で取り出す仕組みを読む",
+    "15日の予定を追加する",
+    "表示されるか確認する"
+   ],
+   "quiz": {
+    "q": "plans[10] で取り出せるものは？",
+    "options": [
+     "10日の予定",
+     "予定の個数",
+     "10番目のキー"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-63",
+   "num": 63,
+   "chapter": "章9 実用Webアプリ",
+   "title": "家計簿の合計と残り",
+   "guide": "ナビ「お金の記録は実用アプリの定番だね。支出を配列で持って、合計と予算の残りを計算しよう。reduceが活躍するよ。」",
+   "mission": "ミッション：残りが1000円未満になったら「使いすぎ注意」と表示しよう",
+   "chips": [
+    "家計簿",
+    "reduce",
+    "予算",
+    "警告"
+   ],
+   "file": "index.html",
+   "code": "<p>予算：5000円</p>\n<p>支出合計：<span id=\"total\">0</span>円　残り：<span id=\"left\">0</span>円</p>\n<p id=\"msg\"></p>\n<script>\n  const budget=5000;\n  const expenses=[1200,800,1500,600];\n  const total=expenses.reduce((sum,v)=>sum+v,0);\n  const left=budget-total;\n  document.getElementById('total').textContent=total;\n  document.getElementById('left').textContent=left;\n  // ここで残りが少ないときの警告を追加しよう\n</script>",
+   "check": "left\\s*<\\s*1000[\\s\\S]*使いすぎ注意",
+   "hint": "ヒント：if(left<1000) document.getElementById('msg').textContent='使いすぎ注意'; を追加します。支出を増やして試してみましょう。",
+   "steps": [
+    "合計と残りを確認する",
+    "reduceの計算を読む",
+    "警告の条件を追加する",
+    "支出の数字を変えて警告を出す"
+   ],
+   "quiz": {
+    "q": "reduce((sum,v)=>sum+v,0) は何をする？",
+    "options": [
+     "配列の合計を求める",
+     "配列を並べ替える",
+     "最大値を消す"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-64",
+   "num": 64,
+   "chapter": "章9 実用Webアプリ",
+   "title": "カテゴリ別に集計する",
+   "guide": "ナビ「支出をカテゴリ別にまとめると、使い道が見えてくるよ。オブジェクトに足し込んでいく集計パターンを覚えよう。」",
+   "mission": "ミッション：「交通」カテゴリの支出を1件追加して、集計に反映させよう",
+   "chips": [
+    "集計",
+    "カテゴリ",
+    "オブジェクト",
+    "足し込み"
+   ],
+   "file": "index.html",
+   "code": "<div id=\"out\"></div>\n<script>\n  const records=[\n    {cat:'食費',amount:800},{cat:'文房具',amount:450},\n    {cat:'食費',amount:600},{cat:'交通',amount:320}\n  ];\n  // ここに交通の記録を1件追加しよう\n  const totals={};\n  records.forEach(r=>{ totals[r.cat]=(totals[r.cat]||0)+r.amount; });\n  document.getElementById('out').innerHTML=\n    Object.keys(totals).map(c=>c+'：'+totals[c]+'円').join('<br>');\n</script>",
+   "check": "records\\.push\\(\\s*\\{\\s*cat\\s*:\\s*['\\\"]交通['\\\"]",
+   "hint": "ヒント：records.push({cat:'交通',amount:200}); のように集計の前に追加します。",
+   "steps": [
+    "カテゴリ別の合計を見る",
+    "totalsへの足し込みを読む",
+    "交通の記録を追加する",
+    "交通の合計が増えるか確認する"
+   ],
+   "quiz": {
+    "q": "(totals[r.cat]||0) の意味は？",
+    "options": [
+     "まだ無ければ0として扱う",
+     "必ず0にする",
+     "エラーを出す"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-65",
+   "num": 65,
+   "chapter": "章9 実用Webアプリ",
+   "title": "アンケート集計と割合",
+   "guide": "ナビ「アンケート結果は割合で見せると分かりやすいよ。票数を数えて、全体に対するパーセントを計算しよう。」",
+   "mission": "ミッション：各選択肢の割合（%）も一緒に表示しよう",
+   "chips": [
+    "アンケート",
+    "集計",
+    "割合",
+    "パーセント"
+   ],
+   "file": "index.html",
+   "code": "<div id=\"out\"></div>\n<script>\n  const answers=['A','B','A','C','A','B','A','C','B','A'];\n  const counts={A:0,B:0,C:0};\n  answers.forEach(a=>counts[a]=counts[a]+1);\n  const total=answers.length;\n  document.getElementById('out').innerHTML=\n    Object.keys(counts).map(k=>k+'：'+counts[k]+'票').join('<br>');\n  // ここで割合の表示に書き換えよう（上の表示を割合付きに）\n</script>",
+   "check": "counts\\[k\\]\\s*/\\s*total\\s*\\*\\s*100",
+   "hint": "ヒント：表示の式を k+'：'+counts[k]+'票（'+(counts[k]/total*100)+'%）' のように変えます。",
+   "steps": [
+    "票数の表示を確認する",
+    "countsの数え方を読む",
+    "割合の計算を加える",
+    "合計が100%になるか確認する"
+   ],
+   "quiz": {
+    "q": "割合（%）の計算式は？",
+    "options": [
+     "部分÷全体×100",
+     "全体÷部分×100",
+     "部分×全体"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-66",
+   "num": 66,
+   "chapter": "章9 実用Webアプリ",
+   "title": "検索と絞り込みを組み合わせる",
+   "guide": "ナビ「実用アプリでは、キーワード検索とカテゴリ絞り込みを同時に使うことが多いよ。条件を2つ重ねる書き方を学ぼう。」",
+   "mission": "ミッション：カテゴリが「本」で、名前に「図鑑」を含むものだけ表示しよう",
+   "chips": [
+    "filter",
+    "検索",
+    "絞り込み",
+    "複合条件"
+   ],
+   "file": "index.html",
+   "code": "<ul id=\"list\"></ul>\n<script>\n  const items=[\n    {name:'動物図鑑',cat:'本'},{name:'植物図鑑',cat:'本'},\n    {name:'色えんぴつ',cat:'文房具'},{name:'世界地図',cat:'本'}\n  ];\n  const result=items.filter(item=>item.cat==='本');\n  // ここで名前の条件も加えよう\n  document.getElementById('list').innerHTML=result.map(i=>'<li>'+i.name+'</li>').join('');\n</script>",
+   "check": "cat\\s*===?\\s*['\\\"]本['\\\"]\\s*&&[\\s\\S]{0,60}includes\\(\\s*['\\\"]図鑑['\\\"]\\s*\\)",
+   "hint": "ヒント：filterの条件を item.cat==='本' && item.name.includes('図鑑') にします。",
+   "steps": [
+    "本だけが表示されるのを見る",
+    "filterの条件を読む",
+    "名前の条件を&&で追加する",
+    "図鑑2件だけになるか確認する"
+   ],
+   "quiz": {
+    "q": "&& はどういう意味？",
+    "options": [
+     "両方の条件を満たす",
+     "どちらか一方",
+     "条件を反転"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-67",
+   "num": 67,
+   "chapter": "章9 実用Webアプリ",
+   "title": "図書検索アプリの実践",
+   "guide": "ナビ「学校図書室の検索をイメージしよう。入力するたびに結果が変わる、リアルタイム検索の作りだよ。」",
+   "mission": "ミッション：検索結果が0件のとき「見つかりませんでした」と表示しよう",
+   "chips": [
+    "リアルタイム検索",
+    "inputイベント",
+    "0件表示",
+    "実践"
+   ],
+   "file": "index.html",
+   "code": "<input id=\"q\" placeholder=\"本の名前で検索\">\n<ul id=\"list\"></ul>\n<p id=\"msg\"></p>\n<script>\n  const books=['星空の図鑑','海の生き物','日本の歴史','宇宙のふしぎ','川の生き物'];\n  const q=document.getElementById('q'), list=document.getElementById('list'), msg=document.getElementById('msg');\n  function show(){\n    const result=books.filter(b=>b.includes(q.value));\n    list.innerHTML=result.map(b=>'<li>'+b+'</li>').join('');\n    // ここで0件のときのメッセージを追加しよう\n  }\n  q.addEventListener('input',show);\n  show();\n</script>",
+   "check": "result\\.length\\s*===?\\s*0[\\s\\S]*見つかりませんでした",
+   "hint": "ヒント：msg.textContent = (result.length===0) ? '見つかりませんでした' : ''; を追加します。",
+   "steps": [
+    "文字を入力して絞り込まれるのを見る",
+    "inputイベントの仕組みを読む",
+    "0件メッセージを追加する",
+    "存在しない言葉で試す"
+   ],
+   "quiz": {
+    "q": "inputイベントはいつ起きる？",
+    "options": [
+     "入力内容が変わるたび",
+     "ページを開いたときだけ",
+     "ボタンを押したとき"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-68",
+   "num": 68,
+   "chapter": "章9 実用Webアプリ",
+   "title": "申込フォームを実用にする",
+   "guide": "ナビ「行事の申込フォームを作ろう。入力チェックと、送信後の確認表示までが実用フォームの形だよ。」",
+   "mission": "ミッション：名前が空のとき「名前を入力してください」と表示して止めよう",
+   "chips": [
+    "フォーム",
+    "入力チェック",
+    "確認表示",
+    "実用"
+   ],
+   "file": "index.html",
+   "code": "<p>名前：<input id=\"name\"></p>\n<p>人数：<input id=\"num\" type=\"number\" value=\"1\"></p>\n<button id=\"send\">申し込む</button>\n<p id=\"msg\"></p>\n<script>\n  document.getElementById('send').onclick=()=>{\n    const name=document.getElementById('name').value;\n    const num=document.getElementById('num').value;\n    const msg=document.getElementById('msg');\n    // ここで名前が空のときのチェックを追加しよう\n    msg.textContent=name+'さん、'+num+'人で申し込みを受け付けました。';\n  };\n</script>",
+   "check": "name\\s*===?\\s*['\\\"]['\\\"][\\s\\S]*名前を入力してください[\\s\\S]*return",
+   "hint": "ヒント：if(name===''){ msg.textContent='名前を入力してください'; return; } を受付表示の前に書きます。",
+   "steps": [
+    "名前を入れて申し込む",
+    "空のまま申し込んでみる",
+    "空チェックとreturnを追加する",
+    "両方の場合を確認する"
+   ],
+   "quiz": {
+    "q": "return を書くとどうなる？",
+    "options": [
+     "その関数の処理をそこで終える",
+     "ページを再読み込みする",
+     "入力を消す"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-69",
+   "num": 69,
+   "chapter": "章9 実用Webアプリ",
+   "title": "CSV風データを読み込む",
+   "guide": "ナビ「表計算ソフトのデータはCSVという形で受け渡しされるよ。文字列をsplitで分けて、データとして扱う方法を学ぼう。」",
+   "mission": "ミッション：CSVに4人目の行「佐藤,85」を追加して、平均に反映させよう",
+   "chips": [
+    "CSV",
+    "split",
+    "文字列処理",
+    "平均"
+   ],
+   "file": "index.html",
+   "code": "<div id=\"out\"></div>\n<script>\n  const csv='田中,80\\n鈴木,90\\n高橋,70';\n  const rows=csv.split('\\n').map(line=>{\n    const parts=line.split(',');\n    return {name:parts[0], score:Number(parts[1])};\n  });\n  const avg=rows.reduce((s,r)=>s+r.score,0)/rows.length;\n  document.getElementById('out').innerHTML=\n    rows.map(r=>r.name+'：'+r.score+'点').join('<br>')+'<br>平均：'+avg+'点';\n</script>",
+   "check": "佐藤\\s*,\\s*85",
+   "hint": "ヒント：csvの文字列の最後に \\n佐藤,85 を足します。",
+   "steps": [
+    "3人の平均を確認する",
+    "splitで分けている行を読む",
+    "4人目を追加する",
+    "平均が変わるか確認する"
+   ],
+   "quiz": {
+    "q": "line.split(',') は何をする？",
+    "options": [
+     ",で区切って配列にする",
+     ",を消す",
+     "文字列を逆にする"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-70",
+   "num": 70,
+   "chapter": "章9 実用Webアプリ",
+   "title": "実用アプリを仕上げる（部活連絡板）",
+   "guide": "ナビ「章9のまとめ、部活の連絡板だよ。投稿・一覧表示・保存を組み合わせれば、実際に使えるアプリになるよ。」",
+   "mission": "ミッション：投稿をlocalStorageに保存し、再読み込みしても残るようにしよう",
+   "chips": [
+    "総合",
+    "投稿",
+    "保存",
+    "連絡板"
+   ],
+   "file": "index.html",
+   "code": "<input id=\"text\" placeholder=\"連絡を書く\">\n<button id=\"post\">投稿</button>\n<ul id=\"list\"></ul>\n<script>\n  let posts=JSON.parse(localStorage.getItem('gakucode-board')||'[]');\n  const list=document.getElementById('list');\n  function show(){ list.innerHTML=posts.map(p=>'<li>'+p+'</li>').join(''); }\n  document.getElementById('post').onclick=()=>{\n    const text=document.getElementById('text').value;\n    if(text==='') return;\n    posts.unshift(text);\n    // ここで保存を追加しよう\n    show();\n  };\n  show();\n</script>",
+   "check": "localStorage\\.setItem\\(\\s*['\\\"]gakucode-board['\\\"]\\s*,\\s*JSON\\.stringify\\(\\s*posts\\s*\\)\\s*\\)",
+   "hint": "ヒント：localStorage.setItem('gakucode-board', JSON.stringify(posts)); を投稿処理の中に追加します。",
+   "steps": [
+    "投稿して一覧に出るのを確認する",
+    "読み出しの行を読む",
+    "保存の行を追加する",
+    "再実行して投稿が残るか確認する"
+   ],
+   "quiz": {
+    "q": "配列をlocalStorageに保存するとき必要な変換は？",
+    "options": [
+     "JSON.stringify",
+     "Number",
+     "split"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-71",
+   "num": 71,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "canvasに図形を描く",
+   "guide": "ナビ「グラフ章の始まりはcanvasだよ。JavaScriptで絵を描ける場所で、四角や丸を座標で指定して描くよ。」",
+   "mission": "ミッション：半径30の青い丸を、x=200,y=80の位置に追加で描こう",
+   "chips": [
+    "canvas",
+    "描画",
+    "arc",
+    "座標"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"320\" height=\"180\" style=\"background:#f7fbff;border-radius:12px\"></canvas>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  ctx.fillStyle='#f59e0b';\n  ctx.fillRect(30,60,80,80);\n  ctx.fillStyle='#ef4444';\n  ctx.beginPath();\n  ctx.arc(90,60,30,0,Math.PI*2);\n  ctx.fill();\n  // ここに青い丸を追加しよう\n</script>",
+   "check": "fillStyle\\s*=\\s*['\\\"](blue|#2563eb|#3b82f6)['\\\"][\\s\\S]*arc\\(\\s*200\\s*,\\s*80\\s*,\\s*30",
+   "hint": "ヒント：ctx.fillStyle='blue'; ctx.beginPath(); ctx.arc(200,80,30,0,Math.PI*2); ctx.fill(); を追加します。",
+   "steps": [
+    "四角と丸が描かれるのを見る",
+    "fillRectとarcの引数を読む",
+    "青い丸を追加する",
+    "位置と大きさを確認する"
+   ],
+   "quiz": {
+    "q": "ctx.arc(200,80,30,...) の30は何？",
+    "options": [
+     "円の半径",
+     "円の色",
+     "線の太さ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-72",
+   "num": 72,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "canvasでアニメーション",
+   "guide": "ナビ「描いて、消して、少しずらして描く。これを繰り返すとアニメーションになるよ。ゲームでも使った考え方だね。」",
+   "mission": "ミッション：ボールの速さを2倍にし、色を緑に変えよう",
+   "chips": [
+    "アニメーション",
+    "clearRect",
+    "requestAnimationFrame",
+    "移動"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"320\" height=\"180\" style=\"background:#f7fbff;border-radius:12px\"></canvas>\n<script>\n  const cv=document.getElementById('cv'), ctx=cv.getContext('2d');\n  let x=20;\n  function draw(){\n    ctx.clearRect(0,0,320,180);\n    ctx.fillStyle='#ef4444';\n    ctx.beginPath();\n    ctx.arc(x,90,20,0,Math.PI*2);\n    ctx.fill();\n    x=x+2;\n    if(x>340) x=-20;\n    requestAnimationFrame(draw);\n  }\n  draw();\n</script>",
+   "check": "fillStyle\\s*=\\s*['\\\"](green|#16a34a|#22c55e)['\\\"][\\s\\S]*x\\s*=\\s*x\\s*\\+\\s*4|x\\s*=\\s*x\\s*\\+\\s*4[\\s\\S]*fillStyle\\s*=\\s*['\\\"](green|#16a34a|#22c55e)['\\\"]",
+   "hint": "ヒント：fillStyleを'green'に、x=x+2 を x=x+4 に変更します。",
+   "steps": [
+    "ボールが動くのを見る",
+    "clearRectで消していることを確認する",
+    "速さと色を変更する",
+    "変化を確認する"
+   ],
+   "quiz": {
+    "q": "アニメーションで毎回clearRectする理由は？",
+    "options": [
+     "前の絵を消して残像を防ぐため",
+     "色を変えるため",
+     "速くするため"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-73",
+   "num": 73,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "棒グラフを描く",
+   "guide": "ナビ「データを見せる基本は棒グラフだよ。値の大きさに比例した高さの四角を並べるだけ。比例の計算がポイントだよ。」",
+   "mission": "ミッション：4つ目のデータ「金曜 60」を追加して棒を4本にしよう",
+   "chips": [
+    "棒グラフ",
+    "比例",
+    "配列",
+    "描画"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"340\" height=\"220\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  const data=[{label:'月曜',value:40},{label:'火曜',value:70},{label:'水曜',value:55}];\n  // ここに金曜のデータを追加しよう\n  data.forEach((d,i)=>{\n    const h=d.value*2;\n    ctx.fillStyle='#3b82f6';\n    ctx.fillRect(30+i*80,190-h,50,h);\n    ctx.fillStyle='#333';\n    ctx.fillText(d.label,38+i*80,208);\n    ctx.fillText(d.value,45+i*80,182-h);\n  });\n</script>",
+   "check": "金曜['\\\"]?\\s*,\\s*value\\s*:\\s*60|label\\s*:\\s*['\\\"]金曜['\\\"]\\s*,\\s*value\\s*:\\s*60",
+   "hint": "ヒント：data.push({label:'金曜',value:60}); を描画の前に追加します。",
+   "steps": [
+    "棒が3本描かれるのを見る",
+    "高さ=value*2の比例を読む",
+    "金曜のデータを追加する",
+    "棒が4本になるか確認する"
+   ],
+   "quiz": {
+    "q": "値70の棒の高さは（高さ=値×2）？",
+    "options": [
+     "140",
+     "70",
+     "35"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-74",
+   "num": 74,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "折れ線グラフを描く",
+   "guide": "ナビ「変化を見るなら折れ線グラフだね。点を打って線でつなぐ。y座標は下が大きいので、引き算で上下を逆にするのがコツだよ。」",
+   "mission": "ミッション：気温データに6日目「24」を追加して、点が6個になるようにしよう",
+   "chips": [
+    "折れ線グラフ",
+    "lineTo",
+    "座標変換",
+    "変化"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"340\" height=\"220\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  const temps=[18,20,19,22,21];\n  // ここに6日目の気温を追加しよう\n  ctx.strokeStyle='#ef4444'; ctx.lineWidth=2; ctx.beginPath();\n  temps.forEach((t,i)=>{\n    const x=30+i*55, y=190-t*6;\n    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);\n  });\n  ctx.stroke();\n  temps.forEach((t,i)=>{\n    ctx.fillStyle='#ef4444';\n    ctx.beginPath(); ctx.arc(30+i*55,190-t*6,4,0,Math.PI*2); ctx.fill();\n  });\n</script>",
+   "check": "temps\\.push\\(\\s*24\\s*\\)|21\\s*,\\s*24\\s*\\]",
+   "hint": "ヒント：temps.push(24); を描画の前に追加するか、配列の最後に24を足します。",
+   "steps": [
+    "折れ線が描かれるのを見る",
+    "y=190-t*6の変換を読む",
+    "6日目を追加する",
+    "点が6個になるか確認する"
+   ],
+   "quiz": {
+    "q": "気温が高いほどyを小さくする理由は？",
+    "options": [
+     "canvasは下ほどyが大きいため",
+     "色を変えるため",
+     "線を太くするため"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-75",
+   "num": 75,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "円グラフ風に割合を示す",
+   "guide": "ナビ「割合を見せるなら円グラフだよ。全体に対する割合を角度に変えて、扇形を描く。角度の計算を体験しよう。」",
+   "mission": "ミッション：「その他 20%」の扇形を灰色で追加して、円を完成させよう",
+   "chips": [
+    "円グラフ",
+    "割合",
+    "角度",
+    "扇形"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"260\" height=\"220\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<p>青50%　赤30%　その他20%</p>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  function slice(startRate,endRate,color){\n    ctx.fillStyle=color; ctx.beginPath();\n    ctx.moveTo(130,110);\n    ctx.arc(130,110,90,startRate*Math.PI*2,endRate*Math.PI*2);\n    ctx.closePath(); ctx.fill();\n  }\n  slice(0,0.5,'#3b82f6');\n  slice(0.5,0.8,'#ef4444');\n  // ここに残りの扇形を追加しよう\n</script>",
+   "check": "slice\\(\\s*0\\.8\\s*,\\s*1(\\.0)?\\s*,\\s*['\\\"](gray|grey|#9ca3af|#6b7280)['\\\"]\\s*\\)",
+   "hint": "ヒント：slice(0.8,1,'gray'); を追加します。0.8から1.0までが残り20%です。",
+   "steps": [
+    "円の8割が描かれるのを見る",
+    "割合から角度への変換を読む",
+    "残りの扇形を追加する",
+    "円が完成するか確認する"
+   ],
+   "quiz": {
+    "q": "割合0.25は円の何度分？",
+    "options": [
+     "90度",
+     "25度",
+     "180度"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-76",
+   "num": 76,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "データでグラフを更新する",
+   "guide": "ナビ「ボタンでデータを増やして、グラフを描き直す仕組みを作ろう。描画を関数にまとめると、何度でも更新できるよ。」",
+   "mission": "ミッション：「水曜+10」ボタンも追加して、水曜の棒が伸びるようにしよう",
+   "chips": [
+    "再描画",
+    "関数化",
+    "更新",
+    "ボタン"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"340\" height=\"220\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas><br>\n<button id=\"mon\">月曜+10</button>\n<!-- ここに水曜のボタンを追加しよう -->\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  const data=[40,70,55];\n  const labels=['月曜','火曜','水曜'];\n  function draw(){\n    ctx.clearRect(0,0,340,220);\n    data.forEach((v,i)=>{\n      ctx.fillStyle='#3b82f6';\n      ctx.fillRect(30+i*100,190-v*2,60,v*2);\n      ctx.fillStyle='#333';\n      ctx.fillText(labels[i]+' '+v,38+i*100,208);\n    });\n  }\n  document.getElementById('mon').onclick=()=>{ data[0]=data[0]+10; draw(); };\n  // ここで水曜ボタンの処理を追加しよう\n  draw();\n</script>",
+   "check": "水曜\\+10[\\s\\S]*data\\[\\s*2\\s*\\]\\s*=\\s*data\\[\\s*2\\s*\\]\\s*\\+\\s*10",
+   "hint": "ヒント：<button id='wed'>水曜+10</button> を追加し、onclickで data[2]=data[2]+10; draw(); とします。",
+   "steps": [
+    "月曜ボタンで棒が伸びるのを見る",
+    "draw関数にまとめる利点を読む",
+    "水曜ボタンを追加する",
+    "両方のボタンで更新できるか確認する"
+   ],
+   "quiz": {
+    "q": "描画を関数にまとめる利点は？",
+    "options": [
+     "何度でも描き直せる",
+     "色が自動で変わる",
+     "データが増える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-77",
+   "num": 77,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "軸と目盛りを付ける",
+   "guide": "ナビ「グラフには軸と目盛りがあると読み取りやすくなるよ。線と数字を等間隔に描く練習をしよう。」",
+   "mission": "ミッション：目盛りの数字（0,25,50,75,100）を軸の左に表示しよう",
+   "chips": [
+    "軸",
+    "目盛り",
+    "繰り返し",
+    "読みやすさ"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"340\" height=\"240\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  const baseY=200, topY=20;\n  ctx.strokeStyle='#333';\n  ctx.beginPath(); ctx.moveTo(50,topY); ctx.lineTo(50,baseY); ctx.lineTo(320,baseY); ctx.stroke();\n  for(let v=0;v<=100;v=v+25){\n    const y=baseY-(v/100)*(baseY-topY);\n    ctx.strokeStyle='#e5e7eb';\n    ctx.beginPath(); ctx.moveTo(50,y); ctx.lineTo(320,y); ctx.stroke();\n    // ここに目盛りの数字を表示しよう\n  }\n  const data=[40,70,55];\n  data.forEach((v,i)=>{\n    const h=(v/100)*(baseY-topY);\n    ctx.fillStyle='#3b82f6';\n    ctx.fillRect(80+i*80,baseY-h,50,h);\n  });\n</script>",
+   "check": "fillText\\(\\s*v\\s*,\\s*\\d+\\s*,\\s*y",
+   "hint": "ヒント：ctx.fillStyle='#333'; ctx.fillText(v,25,y+4); を繰り返しの中に追加します。",
+   "steps": [
+    "軸と横線が描かれるのを見る",
+    "目盛りのy計算を読む",
+    "数字の表示を追加する",
+    "0から100まで表示されるか確認する"
+   ],
+   "quiz": {
+    "q": "v=50のとき、目盛りのyは全体のどこ？",
+    "options": [
+     "真ん中あたり",
+     "一番上",
+     "一番下"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-78",
+   "num": 78,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "複数データを比べる",
+   "guide": "ナビ「2つのデータを並べると比較しやすくなるよ。色を変えて棒を2本ずつ並べる、グループ棒グラフを作ろう。」",
+   "mission": "ミッション：凡例「青：今年　赤：去年」をグラフの上に表示しよう",
+   "chips": [
+    "比較",
+    "グループ棒グラフ",
+    "凡例",
+    "色分け"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"360\" height=\"240\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  const thisYear=[40,70,55], lastYear=[35,60,65];\n  const labels=['4月','5月','6月'];\n  // ここに凡例を描こう\n  labels.forEach((label,i)=>{\n    const x=50+i*105;\n    ctx.fillStyle='#3b82f6'; ctx.fillRect(x,200-thisYear[i]*2,36,thisYear[i]*2);\n    ctx.fillStyle='#ef4444'; ctx.fillRect(x+40,200-lastYear[i]*2,36,lastYear[i]*2);\n    ctx.fillStyle='#333'; ctx.fillText(label,x+22,218);\n  });\n</script>",
+   "check": "fillText\\(\\s*['\\\"][^'\\\"]*今年[^'\\\"]*去年[^'\\\"]*['\\\"]",
+   "hint": "ヒント：ctx.fillStyle='#333'; ctx.fillText('青：今年　赤：去年',50,24); を描画の前に追加します。",
+   "steps": [
+    "2色の棒が並ぶのを見る",
+    "棒のx座標のずらし方を読む",
+    "凡例を追加する",
+    "どちらが今年か分かるか確認する"
+   ],
+   "quiz": {
+    "q": "凡例の役割は？",
+    "options": [
+     "色の意味を伝える",
+     "棒を太くする",
+     "データを増やす"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-79",
+   "num": 79,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "グラフにタイトルと注釈",
+   "guide": "ナビ「グラフだけでは伝わらないこともあるよ。タイトルと注釈で『何のデータか』『何が言えるか』を添えよう。」",
+   "mission": "ミッション：タイトル「月ごとの読書冊数」と注釈「6月に増えた」をグラフに表示しよう",
+   "chips": [
+    "タイトル",
+    "注釈",
+    "伝える",
+    "可視化"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"360\" height=\"260\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  const data=[12,18,15,26];\n  const labels=['4月','5月','6月','7月'];\n  // ここにタイトルを描こう\n  data.forEach((v,i)=>{\n    ctx.fillStyle='#22c55e';\n    ctx.fillRect(50+i*75,210-v*6,45,v*6);\n    ctx.fillStyle='#333';\n    ctx.fillText(labels[i],60+i*75,228);\n    ctx.fillText(v,66+i*75,202-v*6);\n  });\n  // ここに注釈を描こう\n</script>",
+   "check": "月ごとの読書冊数[\\s\\S]*6月に増えた|6月に増えた[\\s\\S]*月ごとの読書冊数",
+   "hint": "ヒント：ctx.font='bold 16px sans-serif'; ctx.fillText('月ごとの読書冊数',50,30); と、注釈は ctx.fillText('6月に増えた',50,250); のように描きます。データに合わせて文を直してもOKです。",
+   "steps": [
+    "棒グラフを見る",
+    "データの傾向を言葉にする",
+    "タイトルと注釈を追加する",
+    "何のグラフか伝わるか確認する"
+   ],
+   "quiz": {
+    "q": "注釈を付ける目的は？",
+    "options": [
+     "データから言えることを伝える",
+     "棒を増やす",
+     "色を変える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-80",
+   "num": 80,
+   "chapter": "章10 グラフとデータ可視化",
+   "title": "データ可視化作品",
+   "guide": "ナビ「章10のまとめだよ。好きなデータを選んで、タイトル・軸・注釈まで付けたグラフ作品を完成させよう。」",
+   "mission": "ミッション：自分のデータ（5件以上）で棒グラフを描き、タイトルを付けよう",
+   "chips": [
+    "総合",
+    "作品",
+    "データ選択",
+    "完成"
+   ],
+   "file": "index.html",
+   "code": "<canvas id=\"cv\" width=\"380\" height=\"260\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<script>\n  const ctx=document.getElementById('cv').getContext('2d');\n  const title='わたしのデータ';\n  const data=[\n    {label:'A',value:30},{label:'B',value:55},{label:'C',value:42}\n  ];\n  // ここでデータを5件以上にし、タイトルを自分のものに変えよう\n  ctx.fillStyle='#333'; ctx.font='bold 16px sans-serif';\n  ctx.fillText(title,40,32);\n  const max=Math.max(...data.map(d=>d.value));\n  data.forEach((d,i)=>{\n    const h=d.value/max*160;\n    ctx.fillStyle='#8b5cf6';\n    ctx.fillRect(45+i*62,215-h,42,h);\n    ctx.fillStyle='#333'; ctx.font='13px sans-serif';\n    ctx.fillText(d.label,58+i*62,233);\n    ctx.fillText(d.value,56+i*62,207-h);\n  });\n</script>",
+   "check": "title\\s*=\\s*['\\\"](?!わたしのデータ)[^'\\\"]+['\\\"]",
+   "hint": "ヒント：titleを自分のテーマに変え、dataに {label:'D',value:..} などを追加して5件以上にします。",
+   "steps": [
+    "見本のグラフを見る",
+    "テーマとデータを決める",
+    "データとタイトルを変更する",
+    "伝わる作品になっているか確認する"
+   ],
+   "quiz": {
+    "q": "最大値で割って高さを決める理由は？",
+    "options": [
+     "どんなデータでも画面に収めるため",
+     "色を決めるため",
+     "棒を消すため"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-81",
+   "num": 81,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "線形探索を可視化する",
+   "guide": "ナビ「情報Iのアルゴリズムを画面で見てみよう。線形探索は、先頭から1つずつ調べる素直な探し方だよ。調べた回数を数えてみよう。」",
+   "mission": "ミッション：見つからなかった場合に「ありませんでした」と表示しよう",
+   "chips": [
+    "線形探索",
+    "アルゴリズム",
+    "回数",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<p>探す数：<input id=\"target\" type=\"number\" value=\"42\"></p>\n<button id=\"search\">探す</button>\n<p id=\"out\"></p>\n<script>\n  const data=[15,8,23,42,7,31,56,19];\n  document.getElementById('search').onclick=()=>{\n    const target=Number(document.getElementById('target').value);\n    let found=-1, count=0;\n    for(let i=0;i<data.length;i++){\n      count=count+1;\n      if(data[i]===target){ found=i; break; }\n    }\n    const out=document.getElementById('out');\n    if(found>=0) out.textContent=(found+1)+'番目にありました（'+count+'回調べた）';\n    // ここで見つからない場合を表示しよう\n  };\n</script>",
+   "check": "found\\s*<\\s*0[\\s\\S]*ありませんでした|else[\\s\\S]{0,80}ありませんでした",
+   "hint": "ヒント：else out.textContent='ありませんでした（'+count+'回調べた）'; を追加します。",
+   "steps": [
+    "42を探して回数を見る",
+    "先頭から調べる流れを読む",
+    "見つからない場合を追加する",
+    "無い数でも試す"
+   ],
+   "quiz": {
+    "q": "線形探索の調べ方は？",
+    "options": [
+     "先頭から順に1つずつ",
+     "真ん中から半分ずつ",
+     "ランダムに"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-82",
+   "num": 82,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "二分探索を可視化する",
+   "guide": "ナビ「並んでいるデータなら、真ん中を見て半分ずつ絞る二分探索が速いよ。範囲が狭まる様子を表示してみよう。」",
+   "mission": "ミッション：探す数を77に変えて、調べた回数が線形探索より少ないことを確認し、結果に回数も表示しよう",
+   "chips": [
+    "二分探索",
+    "範囲",
+    "効率",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"search\">77を探す</button>\n<p id=\"out\"></p>\n<script>\n  const data=[3,8,15,23,31,42,56,64,77,90];\n  document.getElementById('search').onclick=()=>{\n    const target=42;\n    let left=0, right=data.length-1, count=0, found=-1;\n    while(left<=right){\n      const mid=Math.floor((left+right)/2);\n      count=count+1;\n      if(data[mid]===target){ found=mid; break; }\n      if(data[mid]<target) left=mid+1; else right=mid-1;\n    }\n    document.getElementById('out').textContent=\n      found>=0 ? (found+1)+'番目にありました' : 'ありませんでした';\n  };\n</script>",
+   "check": "target\\s*=\\s*77[\\s\\S]*count",
+   "hint": "ヒント：const target=77; に変え、表示に +'（'+count+'回調べた）' を足します。",
+   "steps": [
+    "42を探して結果を見る",
+    "leftとrightが狭まる流れを読む",
+    "77に変えて回数を表示する",
+    "回数が少ないことを確認する"
+   ],
+   "quiz": {
+    "q": "二分探索が使える条件は？",
+    "options": [
+     "データが並んでいること",
+     "データが少ないこと",
+     "色が付いていること"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-83",
+   "num": 83,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "バブルソートを可視化する",
+   "guide": "ナビ「並べ替えの基本、バブルソートだよ。隣同士を比べて、逆なら入れ替える。これを繰り返すと小さい順になるよ。」",
+   "mission": "ミッション：入れ替えの回数を数えて、結果と一緒に表示しよう",
+   "chips": [
+    "バブルソート",
+    "入れ替え",
+    "並べ替え",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"sort\">並べ替える</button>\n<p id=\"out\">5, 2, 8, 1, 9, 3</p>\n<script>\n  document.getElementById('sort').onclick=()=>{\n    const data=[5,2,8,1,9,3];\n    // ここで入れ替え回数を数える変数を用意しよう\n    for(let i=0;i<data.length;i++){\n      for(let j=0;j<data.length-1-i;j++){\n        if(data[j]>data[j+1]){\n          const tmp=data[j]; data[j]=data[j+1]; data[j+1]=tmp;\n        }\n      }\n    }\n    document.getElementById('out').textContent=data.join(', ');\n  };\n</script>",
+   "check": "swap\\w*\\s*=\\s*swap\\w*\\s*\\+\\s*1|count\\w*\\s*=\\s*count\\w*\\s*\\+\\s*1",
+   "hint": "ヒント：let swaps=0; を用意し、入れ替えの中で swaps=swaps+1; として、表示に回数を足します。",
+   "steps": [
+    "並べ替え結果を見る",
+    "隣同士の比較を読む",
+    "入れ替え回数を数える",
+    "回数も表示されるか確認する"
+   ],
+   "quiz": {
+    "q": "バブルソートで比べるのは？",
+    "options": [
+     "隣り合う2つ",
+     "最初と最後",
+     "全部同時"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-84",
+   "num": 84,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "選択ソートと回数比較",
+   "guide": "ナビ「選択ソートは、最小値を探して先頭と入れ替える方法だよ。比べる回数を数えると、方法による違いが見えてくるよ。」",
+   "mission": "ミッション：比較回数を表示し、データ数を増やしたときの増え方を確かめられるようにしよう",
+   "chips": [
+    "選択ソート",
+    "比較回数",
+    "効率",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"sort\">並べ替える</button>\n<p id=\"out\"></p>\n<script>\n  document.getElementById('sort').onclick=()=>{\n    const data=[5,2,8,1,9,3,7,4];\n    let compares=0;\n    for(let i=0;i<data.length;i++){\n      let minIndex=i;\n      for(let j=i+1;j<data.length;j++){\n        // ここで比較回数を数えよう\n        if(data[j]<data[minIndex]) minIndex=j;\n      }\n      const tmp=data[i]; data[i]=data[minIndex]; data[minIndex]=tmp;\n    }\n    document.getElementById('out').textContent=data.join(', ');\n  };\n</script>",
+   "check": "compares\\s*=\\s*compares\\s*\\+\\s*1[\\s\\S]*compares",
+   "hint": "ヒント：内側の繰り返しで compares=compares+1; し、表示に +'（比較'+compares+'回）' を足します。",
+   "steps": [
+    "並べ替え結果を見る",
+    "最小値を探す流れを読む",
+    "比較回数を数えて表示する",
+    "データ数を変えて回数を比べる"
+   ],
+   "quiz": {
+    "q": "選択ソートの考え方は？",
+    "options": [
+     "最小値を探して先頭へ置く",
+     "隣同士を入れ替える",
+     "半分に分ける"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-85",
+   "num": 85,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "乱数シミュレーション（サイコロ）",
+   "guide": "ナビ「シミュレーションは、試行をたくさん繰り返して傾向を見る方法だよ。サイコロを1000回振って、出目の割合を調べよう。」",
+   "mission": "ミッション：試行回数を10000回に増やして、割合が6分の1に近づくか確かめよう",
+   "chips": [
+    "シミュレーション",
+    "乱数",
+    "試行",
+    "割合"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"run\">サイコロを振る</button>\n<div id=\"out\"></div>\n<script>\n  document.getElementById('run').onclick=()=>{\n    const trials=1000;\n    const counts=[0,0,0,0,0,0];\n    for(let i=0;i<trials;i++){\n      const dice=Math.floor(Math.random()*6);\n      counts[dice]=counts[dice]+1;\n    }\n    document.getElementById('out').innerHTML=\n      counts.map((c,i)=>(i+1)+'の目：'+c+'回（'+(c/trials*100).toFixed(1)+'%）').join('<br>');\n  };\n</script>",
+   "check": "trials\\s*=\\s*10000",
+   "hint": "ヒント：const trials=10000; に変更します。割合が約16.7%に近づくはずです。",
+   "steps": [
+    "1000回振って割合を見る",
+    "乱数の作り方を読む",
+    "試行回数を10000にする",
+    "割合の近づき方を比べる"
+   ],
+   "quiz": {
+    "q": "試行回数を増やすと割合は？",
+    "options": [
+     "理論値に近づく",
+     "必ず同じになる",
+     "0に近づく"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-86",
+   "num": 86,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "モンテカルロ法で円周率",
+   "guide": "ナビ「ランダムな点を打って、円の中に入った割合から円周率を求めるモンテカルロ法だよ。情報Iのシミュレーションの代表例だね。」",
+   "mission": "ミッション：点を10000個に増やして、円周率の近似が3.14に近づくか確かめよう",
+   "chips": [
+    "モンテカルロ法",
+    "円周率",
+    "近似",
+    "シミュレーション"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"run\">計算する</button>\n<p id=\"out\"></p>\n<script>\n  document.getElementById('run').onclick=()=>{\n    const points=1000;\n    let inside=0;\n    for(let i=0;i<points;i++){\n      const x=Math.random(), y=Math.random();\n      if(x*x+y*y<=1) inside=inside+1;\n    }\n    const pi=inside/points*4;\n    document.getElementById('out').textContent=\n      '円の中：'+inside+'/'+points+'　円周率の近似：'+pi.toFixed(3);\n  };\n</script>",
+   "check": "points\\s*=\\s*10000",
+   "hint": "ヒント：const points=10000; に変更します。何度か押してばらつきも見てみましょう。",
+   "steps": [
+    "1000点で近似を見る",
+    "円の中の判定を読む",
+    "10000点に増やす",
+    "3.14への近づき方を確認する"
+   ],
+   "quiz": {
+    "q": "x*x+y*y<=1 は何の判定？",
+    "options": [
+     "点が円の中にあるか",
+     "点の色",
+     "点の個数"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-87",
+   "num": 87,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "待ち行列シミュレーション",
+   "guide": "ナビ「レジの列みたいな『待ち』もシミュレーションできるよ。客が来る速さと処理の速さで、列の長さがどう変わるか見てみよう。」",
+   "mission": "ミッション：処理できる人数を1分に2人から3人に増やして、列が短くなるか確かめよう",
+   "chips": [
+    "待ち行列",
+    "モデル化",
+    "シミュレーション",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"run\">シミュレーション</button>\n<p id=\"out\"></p>\n<script>\n  document.getElementById('run').onclick=()=>{\n    let queue=0, maxQueue=0;\n    const servePerMin=2;\n    for(let minute=0;minute<60;minute++){\n      const arrivals=Math.floor(Math.random()*5);\n      queue=queue+arrivals;\n      queue=Math.max(0,queue-servePerMin);\n      if(queue>maxQueue) maxQueue=queue;\n    }\n    document.getElementById('out').textContent=\n      '60分後の列：'+queue+'人　最大の列：'+maxQueue+'人';\n  };\n</script>",
+   "check": "servePerMin\\s*=\\s*3",
+   "hint": "ヒント：const servePerMin=3; に変更します。何度か実行して比べましょう。",
+   "steps": [
+    "列の長さを見る",
+    "到着と処理のモデルを読む",
+    "処理人数を3人に増やす",
+    "列の変化を比べる"
+   ],
+   "quiz": {
+    "q": "このモデルで列が伸びるのはどんなとき？",
+    "options": [
+     "到着が処理より多いとき",
+     "処理が速いとき",
+     "客が来ないとき"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-88",
+   "num": 88,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "感染拡大モデル風シミュレーション",
+   "guide": "ナビ「うわさや感染症の広がりもモデル化できるよ。1人が何人に広げるかで、増え方が大きく変わることを確かめよう。」",
+   "mission": "ミッション：広げる人数を1.5人から0.8人に減らして、増え方が止まるか確かめよう",
+   "chips": [
+    "モデル化",
+    "指数的増加",
+    "シミュレーション",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"run\">シミュレーション</button>\n<div id=\"out\"></div>\n<script>\n  document.getElementById('run').onclick=()=>{\n    let infected=1;\n    const spread=1.5;\n    let html='';\n    for(let day=0;day<=10;day++){\n      html+=day+'日目：約'+Math.round(infected)+'人<br>';\n      infected=infected*spread;\n    }\n    document.getElementById('out').innerHTML=html;\n  };\n</script>",
+   "check": "spread\\s*=\\s*0\\.8",
+   "hint": "ヒント：const spread=0.8; に変更します。1より小さいと人数は減っていきます。",
+   "steps": [
+    "1.5倍ずつ増える様子を見る",
+    "掛け算で増えるモデルを読む",
+    "0.8に減らして実行する",
+    "増え方の違いを比べる"
+   ],
+   "quiz": {
+    "q": "spreadが1より小さいと人数は？",
+    "options": [
+     "減っていく",
+     "増え続ける",
+     "変わらない"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-89",
+   "num": 89,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "組み合わせを試して最適化",
+   "guide": "ナビ「予算の中で一番得な買い方を探すのもアルゴリズムだよ。全部の組み合わせを試す方法と、その限界を体験しよう。」",
+   "mission": "ミッション：商品を1つ追加して、組み合わせが増えても最良の組み合わせが見つかるか確かめよう",
+   "chips": [
+    "最適化",
+    "全探索",
+    "組み合わせ",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<button id=\"run\">最適な組み合わせを探す</button>\n<p id=\"out\"></p>\n<script>\n  const items=[\n    {name:'ノート',price:200,value:3},\n    {name:'ペン',price:150,value:2},\n    {name:'消しゴム',price:100,value:1},\n    {name:'定規',price:250,value:4}\n  ];\n  // ここに商品を1つ追加しよう\n  document.getElementById('run').onclick=()=>{\n    const budget=500;\n    let bestValue=-1, bestNames='';\n    for(let mask=0;mask<(1<<items.length);mask++){\n      let price=0,value=0,names=[];\n      items.forEach((item,i)=>{\n        if(mask&(1<<i)){ price+=item.price; value+=item.value; names.push(item.name); }\n      });\n      if(price<=budget && value>bestValue){ bestValue=value; bestNames=names.join('、'); }\n    }\n    document.getElementById('out').textContent='最良：'+bestNames+'（価値'+bestValue+'）';\n  };\n</script>",
+   "check": "items\\.push\\(\\s*\\{\\s*name\\s*:\\s*['\\\"][^'\\\"]+['\\\"]\\s*,\\s*price\\s*:\\s*\\d+\\s*,\\s*value\\s*:\\s*\\d+\\s*\\}\\s*\\)",
+   "hint": "ヒント：items.push({name:'コンパス',price:300,value:5}); のように追加します。",
+   "steps": [
+    "最良の組み合わせを見る",
+    "全組み合わせを試す仕組みを読む",
+    "商品を追加する",
+    "結果が変わるか確認する"
+   ],
+   "quiz": {
+    "q": "商品が1つ増えると組み合わせの数は？",
+    "options": [
+     "2倍になる",
+     "1つ増える",
+     "変わらない"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-90",
+   "num": 90,
+   "chapter": "章11 情報I・アルゴリズムをWebで",
+   "title": "情報Iまとめ作品（データ分析レポート）",
+   "guide": "ナビ「章11のまとめだよ。データを集計してグラフにし、考察を添えたレポートページを作ろう。情報Iの学びが形になるよ。」",
+   "mission": "ミッション：自分のテーマのデータに差し替えて、考察文も自分の言葉に書き換えよう",
+   "chips": [
+    "総合",
+    "レポート",
+    "考察",
+    "情報I"
+   ],
+   "file": "index.html",
+   "code": "<h2 id=\"title\">テーマ：クラス読書調査</h2>\n<canvas id=\"cv\" width=\"360\" height=\"220\" style=\"background:#fff;border:1px solid #ddd;border-radius:12px\"></canvas>\n<p id=\"note\">考察：月に5冊以上読む人が一番多かった。</p>\n<script>\n  const data=[\n    {label:'0冊',value:4},{label:'1-2冊',value:9},\n    {label:'3-4冊',value:12},{label:'5冊以上',value:15}\n  ];\n  // ここでテーマ・データ・考察を自分のものに変えよう\n  const ctx=document.getElementById('cv').getContext('2d');\n  const max=Math.max(...data.map(d=>d.value));\n  data.forEach((d,i)=>{\n    const h=d.value/max*150;\n    ctx.fillStyle='#0ea5e9';\n    ctx.fillRect(40+i*80,185-h,52,h);\n    ctx.fillStyle='#333';\n    ctx.fillText(d.label,46+i*80,203);\n    ctx.fillText(d.value,60+i*80,177-h);\n  });\n</script>",
+   "check": "テーマ：(?!クラス読書調査)[^<]+",
+   "hint": "ヒント：h2のテーマ、dataの値、考察文を自分のテーマに合わせて書き換えます。",
+   "steps": [
+    "レポートの形を見る",
+    "テーマを決める",
+    "データと考察を書き換える",
+    "伝わるレポートか確認する"
+   ],
+   "quiz": {
+    "q": "データ分析レポートで大切なのは？",
+    "options": [
+     "グラフと考察をセットで示す",
+     "数字だけ並べる",
+     "考察だけ書く"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-91",
+   "num": 91,
+   "chapter": "章12 総合作品・発表",
+   "title": "卒業制作の企画を立てる",
+   "guide": "ナビ「最後の章は卒業制作だよ。まずは企画。誰のために、何を解決するアプリか、を言葉にするところから始めよう。」",
+   "mission": "ミッション：企画書の3項目（対象・困りごと・解決方法）を自分の企画に書き換えよう",
+   "chips": [
+    "企画",
+    "卒業制作",
+    "対象",
+    "課題"
+   ],
+   "file": "index.html",
+   "code": "<style> section{background:#f5f9ff;border-radius:14px;padding:18px;margin:12px 0} </style>\n<h1>卒業制作 企画書</h1>\n<section><h2>対象</h2><p id=\"target\">クラスのみんな</p></section>\n<section><h2>困りごと</h2><p id=\"problem\">提出物の期限を忘れてしまう</p></section>\n<section><h2>解決方法</h2><p id=\"solution\">期限が近い順に並ぶ提出物リストアプリ</p></section>\n<!-- 上の3項目を自分の企画に書き換えよう -->",
+   "check": "id=[\\\"']target[\\\"']>(?!クラスのみんな<)[^<]+",
+   "hint": "ヒント：対象・困りごと・解決方法の文を、自分の作りたいアプリに合わせて書き換えます。",
+   "steps": [
+    "企画書の形を見る",
+    "作りたいアプリを決める",
+    "3項目を書き換える",
+    "人に説明できるか確認する"
+   ],
+   "quiz": {
+    "q": "企画で最初に決めるとよいのは？",
+    "options": [
+     "誰の何を解決するか",
+     "色の細部",
+     "フォントの種類"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-92",
+   "num": 92,
+   "chapter": "章12 総合作品・発表",
+   "title": "画面設計図を作る",
+   "guide": "ナビ「作る前に画面の設計図を描こう。どこに何を置くか決めておくと、実装がずっと楽になるよ。」",
+   "mission": "ミッション：自分のアプリに合わせて、画面の部品を2つ以上追加しよう",
+   "chips": [
+    "画面設計",
+    "レイアウト",
+    "設計図",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  .screen{border:2px solid #94a3b8;border-radius:16px;padding:16px;max-width:360px}\n  .part{background:#e2e8f0;border-radius:10px;padding:14px;margin:10px 0;text-align:center}\n</style>\n<div class=\"screen\">\n  <div class=\"part\">タイトル</div>\n  <div class=\"part\">入力欄</div>\n  <div class=\"part\">ボタン</div>\n  <!-- ここに部品を追加しよう -->\n</div>",
+   "check": "class=[\\\"']part[\\\"'][^<]*<[^>]*>[\\s\\S]*class=[\\\"']part[\\\"'][\\s\\S]*class=[\\\"']part[\\\"'][\\s\\S]*class=[\\\"']part[\\\"'][\\s\\S]*class=[\\\"']part[\\\"']",
+   "hint": "ヒント：<div class='part'>一覧表示</div> のような部品を2つ以上追加します。",
+   "steps": [
+    "設計図の形を見る",
+    "必要な部品を書き出す",
+    "部品を追加する",
+    "画面の流れを確認する"
+   ],
+   "quiz": {
+    "q": "画面設計図を先に作る利点は？",
+    "options": [
+     "実装の迷いが減る",
+     "コードが自動で書ける",
+     "色が決まる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-93",
+   "num": 93,
+   "chapter": "章12 総合作品・発表",
+   "title": "データ設計をする",
+   "guide": "ナビ「アプリが扱うデータの形を決めよう。1件分のデータにどんな項目が要るか、オブジェクトで表す練習だよ。」",
+   "mission": "ミッション：自分のアプリのデータ項目を4つ以上に増やして、例を2件表示しよう",
+   "chips": [
+    "データ設計",
+    "オブジェクト",
+    "配列",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<div id=\"out\"></div>\n<script>\n  const items=[\n    {title:'数学プリント',due:'2027-01-15',done:false},\n    {title:'英語単語テスト',due:'2027-01-16',done:true}\n  ];\n  // ここで項目を増やしたり、自分のデータに変えよう\n  document.getElementById('out').innerHTML=\n    items.map(item=>item.title+'（期限：'+item.due+'）'+(item.done?' 完了':'')).join('<br>');\n</script>",
+   "check": "\\{\\s*\\w+\\s*:[^}]*,\\s*\\w+\\s*:[^}]*,\\s*\\w+\\s*:[^}]*,\\s*\\w+\\s*:",
+   "hint": "ヒント：{title:...,due:...,done:...,priority:'高'} のように4つ目の項目を足します。",
+   "steps": [
+    "データの表示を見る",
+    "必要な項目を考える",
+    "項目を追加する",
+    "表示にも反映するか確認する"
+   ],
+   "quiz": {
+    "q": "データ設計で決めるのは？",
+    "options": [
+     "1件に持たせる項目",
+     "画面の色",
+     "ボタンの大きさ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-94",
+   "num": 94,
+   "chapter": "章12 総合作品・発表",
+   "title": "土台の画面を作る",
+   "guide": "ナビ「設計ができたら土台を作ろう。タイトル・入力・一覧の骨組みをHTMLとCSSで用意するよ。」",
+   "mission": "ミッション：アプリ名を自分のタイトルに変え、説明文も追加しよう",
+   "chips": [
+    "土台",
+    "HTML",
+    "CSS",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  body{font-family:sans-serif}\n  .app{max-width:480px;margin:auto;background:#f8fafc;border-radius:18px;padding:24px}\n  h1{color:#2563eb}\n</style>\n<div class=\"app\">\n  <h1 id=\"app-title\">わたしのアプリ</h1>\n  <!-- ここに説明文を追加しよう -->\n  <input id=\"input\" placeholder=\"入力してください\">\n  <button id=\"add\">追加</button>\n  <ul id=\"list\"></ul>\n</div>",
+   "check": "id=[\\\"']app-title[\\\"']>(?!わたしのアプリ<)[^<]+",
+   "hint": "ヒント：h1の中身を自分のアプリ名に変え、<p>説明文</p> を追加します。",
+   "steps": [
+    "土台の画面を見る",
+    "アプリ名を決める",
+    "タイトルと説明を変更する",
+    "見た目を確認する"
+   ],
+   "quiz": {
+    "q": "土台作りで先に用意するのは？",
+    "options": [
+     "画面の骨組み",
+     "細かいアニメーション",
+     "発表原稿"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-95",
+   "num": 95,
+   "chapter": "章12 総合作品・発表",
+   "title": "中心機能を実装する",
+   "guide": "ナビ「アプリの心臓部、中心機能を実装しよう。追加して一覧に出す、という基本の流れを完成させるよ。」",
+   "mission": "ミッション：空の入力では追加されないようにチェックを入れよう",
+   "chips": [
+    "中心機能",
+    "追加",
+    "一覧",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<input id=\"input\" placeholder=\"項目を入力\">\n<button id=\"add\">追加</button>\n<ul id=\"list\"></ul>\n<script>\n  const items=[];\n  const input=document.getElementById('input'), list=document.getElementById('list');\n  function show(){ list.innerHTML=items.map(i=>'<li>'+i+'</li>').join(''); }\n  document.getElementById('add').onclick=()=>{\n    // ここで空チェックを追加しよう\n    items.push(input.value);\n    input.value='';\n    show();\n  };\n</script>",
+   "check": "input\\.value\\s*===?\\s*['\\\"]['\\\"][\\s\\S]{0,60}return",
+   "hint": "ヒント：if(input.value==='') return; を追加処理の最初に書きます。",
+   "steps": [
+    "追加して一覧に出るのを確認する",
+    "空のまま追加してみる",
+    "空チェックを追加する",
+    "両方の場合を確認する"
+   ],
+   "quiz": {
+    "q": "空チェックを入れる理由は？",
+    "options": [
+     "意味のないデータを防ぐため",
+     "速くするため",
+     "色を変えるため"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-96",
+   "num": 96,
+   "chapter": "章12 総合作品・発表",
+   "title": "保存と読み出しを付ける",
+   "guide": "ナビ「作ったデータを保存できれば、アプリとして使えるようになるよ。localStorageで保存と読み出しを付けよう。」",
+   "mission": "ミッション：削除ボタンを付けて、消した結果も保存されるようにしよう",
+   "chips": [
+    "保存",
+    "読み出し",
+    "削除",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<input id=\"input\" placeholder=\"項目を入力\">\n<button id=\"add\">追加</button>\n<ul id=\"list\"></ul>\n<script>\n  let items=JSON.parse(localStorage.getItem('gakucode-final')||'[]');\n  const input=document.getElementById('input'), list=document.getElementById('list');\n  function save(){ localStorage.setItem('gakucode-final',JSON.stringify(items)); }\n  function show(){\n    list.innerHTML=items.map((item,i)=>'<li>'+item+'</li>').join('');\n    // ここで削除ボタンを付けよう\n  }\n  document.getElementById('add').onclick=()=>{\n    if(input.value==='') return;\n    items.push(input.value); input.value='';\n    save(); show();\n  };\n  show();\n</script>",
+   "check": "削除[\\s\\S]*splice| splice[\\s\\S]*削除",
+   "hint": "ヒント：各項目に <button data-i='番号'>削除</button> を付け、クリックで items.splice(番号,1); save(); show(); とします。",
+   "steps": [
+    "追加して再実行し、残るか確認する",
+    "saveと読み出しの流れを読む",
+    "削除ボタンを追加する",
+    "消した結果が保存されるか確認する"
+   ],
+   "quiz": {
+    "q": "splice(i,1) は何をする？",
+    "options": [
+     "i番目を1つ取り除く",
+     "末尾に追加する",
+     "並べ替える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-97",
+   "num": 97,
+   "chapter": "章12 総合作品・発表",
+   "title": "テストして直す",
+   "guide": "ナビ「作ったらテストだよ。想定外の入力でも壊れないか確かめて、見つけた問題を直す。これが品質を上げる作業だね。」",
+   "mission": "ミッション：テスト項目を3つ以上書き出し、実際に試して結果を記録しよう",
+   "chips": [
+    "テスト",
+    "品質",
+    "確認",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<style> .case{background:#fff7e6;border-radius:10px;padding:12px;margin:8px 0} </style>\n<h2>テスト記録</h2>\n<div class=\"case\">テスト1：普通に入力して追加できる → 結果：OK</div>\n<!-- ここにテスト項目を追加しよう -->",
+   "check": "テスト2[\\s\\S]*テスト3",
+   "hint": "ヒント：<div class='case'>テスト2：空入力で追加されない → 結果：</div> のように追加し、実際に試して結果を書きます。",
+   "steps": [
+    "テスト記録の形を見る",
+    "試すべき場面を書き出す",
+    "項目を追加して実際に試す",
+    "問題があれば直して記録する"
+   ],
+   "quiz": {
+    "q": "テストで確かめるとよいのは？",
+    "options": [
+     "想定外の入力でも壊れないか",
+     "色が好みかだけ",
+     "コードの行数"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-98",
+   "num": 98,
+   "chapter": "章12 総合作品・発表",
+   "title": "見た目と使いやすさを磨く",
+   "guide": "ナビ「機能ができたら仕上げだよ。余白・色・文字の大きさを整えて、誰でも使いやすくしよう。」",
+   "mission": "ミッション：ボタンと入力欄を大きくして押しやすくし、テーマカラーを決めよう",
+   "chips": [
+    "仕上げ",
+    "CSS",
+    "使いやすさ",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<style>\n  body{font-family:sans-serif}\n  .app{max-width:480px;margin:auto;padding:20px}\n  input{padding:8px}\n  button{padding:8px 14px}\n  /* ここで大きさと色を調整しよう */\n</style>\n<div class=\"app\">\n  <h1>わたしのアプリ</h1>\n  <input placeholder=\"入力してください\">\n  <button>追加</button>\n</div>",
+   "check": "button\\s*\\{[^}]*padding\\s*:\\s*(1[2-9]|2\\d)px",
+   "hint": "ヒント：inputとbuttonのpaddingを12px以上にし、buttonにbackgroundとcolorを設定します。",
+   "steps": [
+    "今の見た目を見る",
+    "押しにくい所を探す",
+    "大きさと色を調整する",
+    "使いやすくなったか確認する"
+   ],
+   "quiz": {
+    "q": "ボタンを大きくする利点は？",
+    "options": [
+     "押し間違いが減る",
+     "データが増える",
+     "速くなる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-99",
+   "num": 99,
+   "chapter": "章12 総合作品・発表",
+   "title": "発表ページを作る",
+   "guide": "ナビ「発表用のページを作ろう。アプリの紹介・工夫した点・使い方をまとめると、聞く人に伝わりやすいよ。」",
+   "mission": "ミッション：工夫した点を2つ以上リストで紹介しよう",
+   "chips": [
+    "発表",
+    "紹介",
+    "工夫",
+    "卒業制作"
+   ],
+   "file": "index.html",
+   "code": "<style> section{background:#f5f9ff;border-radius:14px;padding:18px;margin:12px 0} </style>\n<h1>卒業作品 発表</h1>\n<section><h2>アプリ紹介</h2><p>提出物の期限を管理できるアプリです。</p></section>\n<section><h2>工夫した点</h2>\n  <!-- ここに工夫のリストを追加しよう -->\n</section>\n<section><h2>使い方</h2><p>入力して追加ボタンを押すだけです。</p></section>",
+   "check": "<li>[^<]+</li>[\\s\\S]*<li>[^<]+</li>",
+   "hint": "ヒント：<ul><li>期限順に並ぶ</li><li>保存できる</li></ul> のようなリストを追加します。",
+   "steps": [
+    "発表ページの構成を見る",
+    "工夫した点を思い出す",
+    "リストで紹介する",
+    "伝わりやすさを確認する"
+   ],
+   "quiz": {
+    "q": "発表で伝わるとよいのは？",
+    "options": [
+     "工夫した点と理由",
+     "コード全部の読み上げ",
+     "行数だけ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "web-100",
+   "num": 100,
+   "chapter": "章12 総合作品・発表",
+   "title": "卒業作品を発表・振り返る",
+   "guide": "ナビ「Webコース100レッスンの最後だよ。作品を発表して、学んだことを振り返ろう。ここまで来たことがすごいことだよ。」",
+   "mission": "ミッション：振り返り文を自分の言葉で書き、次に作りたいものも追加しよう",
+   "chips": [
+    "発表",
+    "振り返り",
+    "卒業",
+    "まとめ"
+   ],
+   "file": "index.html",
+   "code": "<style> section{background:#eefbf0;border-radius:14px;padding:18px;margin:12px 0} </style>\n<h1>卒業作品</h1>\n<section><h2>作品</h2><p id=\"work\">提出物リストアプリ</p></section>\n<section><h2>振り返り</h2><p id=\"review\">ここに振り返りを書こう</p></section>\n<section><h2>次に作りたいもの</h2><p id=\"next\">ここに書こう</p></section>\n<!-- 振り返りと次に作りたいものを自分の言葉に書き換えよう -->",
+   "check": "id=[\\\"']review[\\\"']>(?!ここに振り返りを書こう<)[^<]{10,}<[\\s\\S]*id=[\\\"']next[\\\"']>(?!ここに書こう<)[^<]+<",
+   "hint": "ヒント：振り返りは10文字以上で、学んだことや難しかったことを書き、次に作りたいものも具体的に書きます。",
+   "steps": [
+    "発表ページを見る",
+    "学んだことを思い出す",
+    "振り返りを書く",
+    "次の目標を決める"
+   ],
+   "quiz": {
+    "q": "振り返りをする目的は？",
+    "options": [
+     "学びを次に活かすため",
+     "作品を消すため",
+     "点数を上げるため"
+    ],
+    "answerIndex": 0
+   }
   }
  ],
  "py": [
@@ -3205,6 +4855,1556 @@ window.GAKUCODE_LESSONS = {
      "見るだけ"
     ],
     "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-51",
+   "num": 51,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "すごろくの盤面を進む",
+   "guide": "ナビだよ。すごろくは「位置」と「出目」の足し算で進むゲームだね。マスごとにイベントを用意すると、ただ進むだけじゃない面白さが生まれるよ。",
+   "mission": "ミッション：events に 12 マスのイベント \"ゴール手前\" を追加しよう",
+   "chips": [
+    "位置",
+    "辞書",
+    "イベント"
+   ],
+   "file": "main.py",
+   "code": "pos = 0\ndices = [3, 5, 2, 4]\nevents = {3: \"1マス進む\", 8: \"1回休み\", 10: \"近道発見\"}\nfor d in dices:\n    pos = pos + d\n    print(\"出目\", d, \"位置\", pos, events.get(pos, \"\"))\nprint(\"最終位置\", pos)",
+   "check": "12\\s*:\\s*\\\"ゴール手前\\\"",
+   "hint": "ヒント：events の辞書に 12: \"ゴール手前\" の形で足すよ。カンマを忘れずにね。",
+   "steps": [
+    "実行して進み方を見る",
+    "12マスのイベントを追加する",
+    "最終位置で表示されるか確認する"
+   ],
+   "quiz": {
+    "q": "辞書にないキーを安全に取り出す方法は？",
+    "options": [
+     "events.get(pos, \"\")",
+     "events[pos]を必ず使う",
+     "printしない"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-52",
+   "num": 52,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "HPとダメージ計算",
+   "guide": "ナビだよ。バトルの基本はHPからダメージを引くこと。0未満にならないよう max で下限を決めると、表示がおかしくならないよ。",
+   "mission": "ミッション：attack の値を 25 に変えて、倒すまでのターン数を減らそう",
+   "chips": [
+    "HP",
+    "max",
+    "ループ"
+   ],
+   "file": "main.py",
+   "code": "hp = 80\nattack = 18\nturn = 0\nwhile hp > 0:\n    turn = turn + 1\n    hp = max(0, hp - attack)\n    print(turn, \"ターン目 HP\", hp)\nprint(turn, \"ターンで倒した\")",
+   "check": "attack\\s*=\\s*25",
+   "hint": "ヒント：attack = 18 の数字を 25 に書き換えるだけだよ。",
+   "steps": [
+    "実行してターン数を数える",
+    "attack を25に変える",
+    "ターン数が減るか比べる"
+   ],
+   "quiz": {
+    "q": "HPがマイナスにならないようにする関数は？",
+    "options": [
+     "min",
+     "max",
+     "len"
+    ],
+    "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-53",
+   "num": 53,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "レベルアップの経験値表",
+   "guide": "ナビだよ。レベルが上がるほど必要経験値を増やすと、ゲームに長く遊べる山場ができるよ。式で決めると表を自動で作れるね。",
+   "mission": "ミッション：必要経験値の式を level * 120 に変えて、表を作り直そう",
+   "chips": [
+    "表",
+    "式",
+    "レベル"
+   ],
+   "file": "main.py",
+   "code": "for level in range(1, 11):\n    need = level * 100\n    print(\"Lv\", level, \"必要経験値\", need)",
+   "check": "level\\s*\\*\\s*120",
+   "hint": "ヒント：need = level * 100 の 100 を 120 に変えるよ。",
+   "steps": [
+    "実行して表を見る",
+    "式の数字を120に変える",
+    "Lv10の値を確認する"
+   ],
+   "quiz": {
+    "q": "range(1, 11) で最後の数字は？",
+    "options": [
+     "11",
+     "10",
+     "9"
+    ],
+    "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-54",
+   "num": 54,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "敵の行動パターン",
+   "guide": "ナビだよ。敵が決まった順番で動くと、プレイヤーは先読みして対策できるよ。剰余 % を使うとパターンを繰り返せるね。",
+   "mission": "ミッション：pattern に \"回復\" を追加して、4つの行動を繰り返そう",
+   "chips": [
+    "剰余",
+    "パターン",
+    "リスト"
+   ],
+   "file": "main.py",
+   "code": "pattern = [\"攻撃\", \"攻撃\", \"防御\"]\nfor turn in range(9):\n    action = pattern[turn % len(pattern)]\n    print(turn + 1, \"ターン目\", action)",
+   "check": "pattern\\s*=\\s*\\[[^\\]]*回復[^\\]]*\\]",
+   "hint": "ヒント：pattern のリスト末尾に \"回復\" を足すよ。len(pattern) が自動で4になるね。",
+   "steps": [
+    "実行して行動順を見る",
+    "pattern に回復を追加する",
+    "9ターン分の順番を確認する"
+   ],
+   "quiz": {
+    "q": "turn % len(pattern) の役割は？",
+    "options": [
+     "パターンを繰り返す",
+     "足し算する",
+     "並べ替える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-55",
+   "num": 55,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "アイテム所持と使う",
+   "guide": "ナビだよ。持ち物は辞書で数えると管理しやすいよ。使ったら1減らす、0になったら使えない、というルールをコードにしよう。",
+   "mission": "ミッション：items に \"エリクサー\": 1 を追加しよう",
+   "chips": [
+    "辞書",
+    "所持数",
+    "条件"
+   ],
+   "file": "main.py",
+   "code": "items = {\"薬草\": 3, \"解毒剤\": 1}\nuse = [\"薬草\", \"薬草\", \"解毒剤\", \"薬草\"]\nfor name in use:\n    if items.get(name, 0) > 0:\n        items[name] = items[name] - 1\n        print(name, \"を使った 残り\", items[name])\n    else:\n        print(name, \"はもうない\")",
+   "check": "\\\"エリクサー\\\"\\s*:\\s*1",
+   "hint": "ヒント：items の辞書に \"エリクサー\": 1 を足すよ。",
+   "steps": [
+    "実行して残り数を見る",
+    "エリクサーを追加する",
+    "辞書の書き方を確認する"
+   ],
+   "quiz": {
+    "q": "items.get(name, 0) の 0 は何のため？",
+    "options": [
+     "ない場合の初期値",
+     "足し算",
+     "並べ替え"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-56",
+   "num": 56,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "マップを文字で描く",
+   "guide": "ナビだよ。2次元リストを使うと、ゲームのマップを文字で描けるよ。行ごとに join でつなぐと見やすくなるね。",
+   "mission": "ミッション：宝箱 \"T\" をマップのどこか1か所に置こう",
+   "chips": [
+    "2次元リスト",
+    "join",
+    "マップ"
+   ],
+   "file": "main.py",
+   "code": "map_data = [\n    [\"#\", \"#\", \"#\", \"#\", \"#\"],\n    [\"#\", \".\", \".\", \"P\", \"#\"],\n    [\"#\", \".\", \"#\", \".\", \"#\"],\n    [\"#\", \"#\", \"#\", \"#\", \"#\"],\n]\nfor row in map_data:\n    print(\"\".join(row))",
+   "check": "\\\"T\\\"",
+   "hint": "ヒント：\".\" のどれかを \"T\" に書き換えると宝箱になるよ。壁 # はそのままね。",
+   "steps": [
+    "実行してマップを見る",
+    ". の1つを T に変える",
+    "宝箱が表示されるか確認する"
+   ],
+   "quiz": {
+    "q": "\".\".join(row) は何をする？",
+    "options": [
+     "行の文字をつなぐ",
+     "行を消す",
+     "数える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-57",
+   "num": 57,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "キャラを上下左右に動かす",
+   "guide": "ナビだよ。移動は x と y の増減で表せるよ。方向ごとの変化量を辞書にしておくと、コマンド列を順に実行できるね。",
+   "mission": "ミッション：moves に \"上\" を2回追加して、最後の位置を変えよう",
+   "chips": [
+    "座標",
+    "辞書",
+    "移動"
+   ],
+   "file": "main.py",
+   "code": "x, y = 2, 2\ndirs = {\"上\": (0, -1), \"下\": (0, 1), \"左\": (-1, 0), \"右\": (1, 0)}\nmoves = [\"右\", \"右\", \"下\"]\nfor m in moves:\n    dx, dy = dirs[m]\n    x, y = x + dx, y + dy\n    print(m, \"→\", x, y)",
+   "check": "moves\\s*=\\s*\\[[^\\]]*\\\"上\\\"[^\\]]*\\\"上\\\"[^\\]]*\\]",
+   "hint": "ヒント：moves のリストに \"上\", \"上\" を足すよ。",
+   "steps": [
+    "実行して位置の変化を見る",
+    "moves に上を2回足す",
+    "最後の座標を確認する"
+   ],
+   "quiz": {
+    "q": "「上」に動くとき y はどうなる？（画面座標）",
+    "options": [
+     "増える",
+     "減る",
+     "変わらない"
+    ],
+    "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-58",
+   "num": 58,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "当たり判定と距離",
+   "guide": "ナビだよ。2つのキャラが近いかどうかは距離で判定できるよ。横と縦の差から、三平方の定理で距離を求めよう。",
+   "mission": "ミッション：判定の基準を dist <= 3 に変えて、当たり範囲を広げよう",
+   "chips": [
+    "距離",
+    "判定",
+    "math"
+   ],
+   "file": "main.py",
+   "code": "import math\nplayer = (2, 3)\nenemy = (5, 3)\ndx = player[0] - enemy[0]\ndy = player[1] - enemy[1]\ndist = math.sqrt(dx * dx + dy * dy)\nprint(\"距離\", dist)\nprint(\"当たった\" if dist <= 1 else \"当たっていない\")",
+   "check": "dist\\s*<=\\s*3",
+   "hint": "ヒント：dist <= 1 の 1 を 3 に変えるよ。距離3ちょうどで当たるようになるね。",
+   "steps": [
+    "実行して距離を見る",
+    "基準を3に変える",
+    "判定が変わるか確認する"
+   ],
+   "quiz": {
+    "q": "距離を求める式はどれ？",
+    "options": [
+     "dx+dy",
+     "sqrt(dx*dx+dy*dy)",
+     "dx*dy"
+    ],
+    "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-59",
+   "num": 59,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "ターン制バトルを完成させる",
+   "guide": "ナビだよ。攻撃と防御を組み合わせるとバトルらしくなるよ。防御中はダメージを半分にする、というルールを関数にまとめよう。",
+   "mission": "ミッション：防御時のダメージを // 3 に変えて、防御を強くしよう",
+   "chips": [
+    "関数",
+    "バトル",
+    "条件"
+   ],
+   "file": "main.py",
+   "code": "def damage(attack, guarding):\n    if guarding:\n        return attack // 2\n    return attack\n\nhp = 100\nfor turn, guard in enumerate([False, True, False, True], 1):\n    d = damage(30, guard)\n    hp = hp - d\n    print(turn, \"ターン ダメージ\", d, \"HP\", hp)",
+   "check": "attack\\s*//\\s*3",
+   "hint": "ヒント：attack // 2 の 2 を 3 に変えるよ。整数の割り算 // を使うのがポイントだね。",
+   "steps": [
+    "実行してダメージを見る",
+    "// 3 に変える",
+    "防御ターンのダメージを比べる"
+   ],
+   "quiz": {
+    "q": "attack // 2 は何をする？",
+    "options": [
+     "小数で割る",
+     "整数で割って切り捨てる",
+     "2倍する"
+    ],
+    "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-60",
+   "num": 60,
+   "chapter": "章8 ゲーム・シミュレーション応用",
+   "title": "ゲームバランスを調整する",
+   "guide": "ナビだよ。強さのバランスは、たくさん試して勝率を見るのが確実だよ。決まった手順で100回試すと、感覚ではなく数字で調整できるね。",
+   "mission": "ミッション：試行回数を range(200) に変えて、勝率をより正確に見よう",
+   "chips": [
+    "シミュレーション",
+    "勝率",
+    "調整"
+   ],
+   "file": "main.py",
+   "code": "wins = 0\nfor i in range(100):\n    player_power = 50 + (i * 7) % 20\n    enemy_power = 55 + (i * 11) % 20\n    if player_power >= enemy_power:\n        wins = wins + 1\nprint(\"勝率\", wins, \"%/100回\")",
+   "check": "range\\(200\\)",
+   "hint": "ヒント：range(100) を range(200) に変えるよ。表示の %/100回 も直すと分かりやすいね。",
+   "steps": [
+    "実行して勝率を見る",
+    "試行を200回に増やす",
+    "勝率が安定するか見る"
+   ],
+   "quiz": {
+    "q": "バランス調整で試行回数を増やす理由は？",
+    "options": [
+     "結果が安定する",
+     "速くなる",
+     "コードが短くなる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-61",
+   "num": 61,
+   "chapter": "章9 データ分析実践",
+   "title": "表データを辞書のリストで扱う",
+   "guide": "ナビだよ。表の1行を辞書にすると、列の名前で値を取り出せるよ。これがデータ分析の基本形だね。",
+   "mission": "ミッション：data に {\"name\": \"D\", \"score\": 88} の行を追加しよう",
+   "chips": [
+    "表データ",
+    "辞書",
+    "リスト"
+   ],
+   "file": "main.py",
+   "code": "data = [\n    {\"name\": \"A\", \"score\": 72},\n    {\"name\": \"B\", \"score\": 95},\n    {\"name\": \"C\", \"score\": 64},\n]\nfor row in data:\n    print(row[\"name\"], row[\"score\"])",
+   "check": "\\\"name\\\"\\s*:\\s*\\\"D\\\"",
+   "hint": "ヒント：data のリストに新しい辞書の行を足すよ。カンマを忘れずにね。",
+   "steps": [
+    "実行して表を見る",
+    "Dの行を追加する",
+    "4行表示されるか確認する"
+   ],
+   "quiz": {
+    "q": "row[\"score\"] で取り出せるのは？",
+    "options": [
+     "名前",
+     "点数",
+     "行番号"
+    ],
+    "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-62",
+   "num": 62,
+   "chapter": "章9 データ分析実践",
+   "title": "グループ別の平均",
+   "guide": "ナビだよ。クラスごとの平均みたいに、グループで分けて集計すると違いが見えてくるよ。合計と件数を辞書で数えよう。",
+   "mission": "ミッション：data に (\"2組\", 90) を追加して、2組の平均を上げよう",
+   "chips": [
+    "グループ集計",
+    "平均",
+    "辞書"
+   ],
+   "file": "main.py",
+   "code": "data = [(\"1組\", 80), (\"1組\", 70), (\"2組\", 60), (\"2組\", 75)]\nsums, counts = {}, {}\nfor group, score in data:\n    sums[group] = sums.get(group, 0) + score\n    counts[group] = counts.get(group, 0) + 1\nfor group in sums:\n    print(group, \"平均\", sums[group] / counts[group])",
+   "check": "\\(\\\"2組\\\",\\s*90\\)",
+   "hint": "ヒント：data のリストに (\"2組\", 90) を足すよ。",
+   "steps": [
+    "実行して平均を見る",
+    "2組のデータを足す",
+    "平均の変化を確認する"
+   ],
+   "quiz": {
+    "q": "グループ平均に必要な2つの集計は？",
+    "options": [
+     "合計と件数",
+     "最大と最小",
+     "名前と番号"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-63",
+   "num": 63,
+   "chapter": "章9 データ分析実践",
+   "title": "クロス集計",
+   "guide": "ナビだよ。2つの項目の組み合わせで数えるのがクロス集計だよ。例えば学年×部活の人数表が作れるね。",
+   "mission": "ミッション：data に (\"2年\", \"吹奏楽\") を追加しよう",
+   "chips": [
+    "クロス集計",
+    "タプル",
+    "辞書"
+   ],
+   "file": "main.py",
+   "code": "data = [(\"1年\", \"サッカー\"), (\"1年\", \"吹奏楽\"), (\"2年\", \"サッカー\"), (\"1年\", \"サッカー\")]\ntable = {}\nfor grade, club in data:\n    key = (grade, club)\n    table[key] = table.get(key, 0) + 1\nfor key in sorted(table):\n    print(key, table[key], \"人\")",
+   "check": "\\(\\\"2年\\\",\\s*\\\"吹奏楽\\\"\\)",
+   "hint": "ヒント：data に (\"2年\", \"吹奏楽\") を足すよ。新しい組み合わせが表に増えるね。",
+   "steps": [
+    "実行して集計表を見る",
+    "新しい組み合わせを足す",
+    "表の行が増えるか確認する"
+   ],
+   "quiz": {
+    "q": "クロス集計のキーは何の組み合わせ？",
+    "options": [
+     "2つの項目",
+     "1つの項目",
+     "数字だけ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-64",
+   "num": 64,
+   "chapter": "章9 データ分析実践",
+   "title": "外れ値を見つける",
+   "guide": "ナビだよ。平均を大きくずらす極端な値を外れ値というよ。平均からどれだけ離れているかで見つけよう。",
+   "mission": "ミッション：判定の基準を abs(v - avg) > 30 に変えて、見つかる値を増やそう",
+   "chips": [
+    "外れ値",
+    "平均",
+    "abs"
+   ],
+   "file": "main.py",
+   "code": "values = [50, 52, 48, 51, 49, 120]\navg = sum(values) / len(values)\nprint(\"平均\", round(avg, 1))\nfor v in values:\n    if abs(v - avg) > 40:\n        print(\"外れ値の候補\", v)",
+   "check": "abs\\(v - avg\\) > 30",
+   "hint": "ヒント：> 40 を > 30 に変えるよ。基準を下げると候補が増えるね。",
+   "steps": [
+    "実行して候補を見る",
+    "基準を30に下げる",
+    "候補の変化を確認する"
+   ],
+   "quiz": {
+    "q": "外れ値があると平均はどうなる？",
+    "options": [
+     "大きくずれる",
+     "変わらない",
+     "必ず下がる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-65",
+   "num": 65,
+   "chapter": "章9 データ分析実践",
+   "title": "相関の入口",
+   "guide": "ナビだよ。2つのデータが一緒に増える関係を相関というよ。まずは平均より上か下かの組み合わせを数えて、傾向をつかもう。",
+   "mission": "ミッション：pairs に (9, 95) を追加して、右上の組を増やそう",
+   "chips": [
+    "相関",
+    "散布図",
+    "傾向"
+   ],
+   "file": "main.py",
+   "code": "pairs = [(2, 55), (4, 62), (6, 71), (8, 84), (3, 58), (7, 79)]\navg_x = sum(p[0] for p in pairs) / len(pairs)\navg_y = sum(p[1] for p in pairs) / len(pairs)\ncount = 0\nfor x, y in pairs:\n    if x > avg_x and y > avg_y:\n        count = count + 1\nprint(\"勉強時間も点数も平均より上の人数\", count)",
+   "check": "\\(9,\\s*95\\)",
+   "hint": "ヒント：pairs に (9, 95) を足すよ。",
+   "steps": [
+    "実行して人数を見る",
+    "(9, 95) を足す",
+    "人数が増えるか確認する"
+   ],
+   "quiz": {
+    "q": "相関があるとはどういうこと？",
+    "options": [
+     "一緒に増減する傾向",
+     "必ず原因になる",
+     "値が同じ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-66",
+   "num": 66,
+   "chapter": "章9 データ分析実践",
+   "title": "移動平均で流れを見る",
+   "guide": "ナビだよ。日々のばらつきをならして流れを見るのが移動平均だよ。直近3日分の平均をずらしながら計算しよう。",
+   "mission": "ミッション：window を 2 に変えて、2日移動平均にしよう",
+   "chips": [
+    "移動平均",
+    "スライス",
+    "傾向"
+   ],
+   "file": "main.py",
+   "code": "temps = [18, 20, 19, 23, 25, 24, 27]\nwindow = 3\nfor i in range(len(temps) - window + 1):\n    part = temps[i:i + window]\n    print(i + 1, \"日目から\", round(sum(part) / window, 1))",
+   "check": "window\\s*=\\s*2",
+   "hint": "ヒント：window = 3 を 2 に変えるよ。表示される行数も増えるね。",
+   "steps": [
+    "実行して移動平均を見る",
+    "window を2に変える",
+    "値の変化を確認する"
+   ],
+   "quiz": {
+    "q": "移動平均の目的は？",
+    "options": [
+     "ばらつきをならす",
+     "最大値を出す",
+     "並べ替える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-67",
+   "num": 67,
+   "chapter": "章9 データ分析実践",
+   "title": "変化率と前年比",
+   "guide": "ナビだよ。増えた量だけじゃなく、割合で見ると大きさの違うものも比べられるよ。(今-前)/前 が変化率だね。",
+   "mission": "ミッション：sales の最後に 150 を追加して、変化率を計算しよう",
+   "chips": [
+    "変化率",
+    "割合",
+    "比較"
+   ],
+   "file": "main.py",
+   "code": "sales = [100, 110, 99, 132]\nfor i in range(1, len(sales)):\n    rate = (sales[i] - sales[i - 1]) / sales[i - 1] * 100\n    print(i + 1, \"月目\", round(rate, 1), \"%\")",
+   "check": "sales\\s*=\\s*\\[[^\\]]*150[^\\]]*\\]",
+   "hint": "ヒント：sales の末尾に 150 を足すよ。",
+   "steps": [
+    "実行して変化率を見る",
+    "150を追加する",
+    "最後の変化率を確認する"
+   ],
+   "quiz": {
+    "q": "変化率の式はどれ？",
+    "options": [
+     "(今-前)/前",
+     "今/前だけ",
+     "今-前だけ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-68",
+   "num": 68,
+   "chapter": "章9 データ分析実践",
+   "title": "ヒストグラムを文字で描く",
+   "guide": "ナビだよ。値の散らばりを棒グラフにすると分布が見えるよ。区間ごとに数えて、# の数で表そう。",
+   "mission": "ミッション：区間の幅を range(0, 101, 20) に変えて、20点刻みにしよう",
+   "chips": [
+    "分布",
+    "ヒストグラム",
+    "区間"
+   ],
+   "file": "main.py",
+   "code": "scores = [42, 55, 61, 67, 72, 78, 83, 88, 91, 95]\nfor start in range(0, 101, 10):\n    count = 0\n    for s in scores:\n        if start <= s < start + 10:\n            count = count + 1\n    print(start, \"点台\", \"#\" * count)",
+   "check": "range\\(0,\\s*101,\\s*20\\)",
+   "hint": "ヒント：range の3つ目を 20 に変えるよ。区間の判定 start + 10 も 20 に直すと正確だね。",
+   "steps": [
+    "実行して分布を見る",
+    "刻みを20に変える",
+    "棒の形を比べる"
+   ],
+   "quiz": {
+    "q": "ヒストグラムで分かることは？",
+    "options": [
+     "値の分布",
+     "名前の順番",
+     "合計だけ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-69",
+   "num": 69,
+   "chapter": "章9 データ分析実践",
+   "title": "欠けたデータを扱う",
+   "guide": "ナビだよ。実データには欠けがつきものだよ。None を除いて計算する、という前処理が分析の第一歩だね。",
+   "mission": "ミッション：欠けを除いた件数も print で表示しよう（len(clean) を使う）",
+   "chips": [
+    "欠損",
+    "None",
+    "前処理"
+   ],
+   "file": "main.py",
+   "code": "values = [80, None, 90, 70, None, 100]\nclean = [v for v in values if v is not None]\nprint(\"平均\", sum(clean) / len(clean))",
+   "check": "件数",
+   "hint": "ヒント：print(\"件数\", len(clean)) の行を足すよ。今ある len(clean) は平均の式の中だね。",
+   "steps": [
+    "実行して平均を見る",
+    "件数の表示を足す",
+    "欠けを除いた数が合うか確認する"
+   ],
+   "quiz": {
+    "q": "None を除かずに平均を出すと？",
+    "options": [
+     "エラーになる",
+     "正しく出る",
+     "0になる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-70",
+   "num": 70,
+   "chapter": "章9 データ分析実践",
+   "title": "分析レポートを実践する",
+   "guide": "ナビだよ。集計を関数にまとめると、別のデータでも同じレポートが出せるよ。件数・平均・最大・最小を一度に出そう。",
+   "mission": "ミッション：report 関数に中央値の表示を追加しよう（sorted の真ん中）",
+   "chips": [
+    "レポート",
+    "関数",
+    "要約"
+   ],
+   "file": "main.py",
+   "code": "def report(name, values):\n    print(name, \"件数\", len(values))\n    print(\"平均\", round(sum(values) / len(values), 1))\n    print(\"最大\", max(values), \"最小\", min(values))\n\nreport(\"1組\", [70, 85, 90, 60, 78])\nreport(\"2組\", [88, 92, 75, 81, 69])",
+   "check": "sorted\\(values\\)",
+   "hint": "ヒント：s = sorted(values) として s[len(s)//2] が中央値だよ。print を足そう。",
+   "steps": [
+    "実行してレポートを見る",
+    "中央値の表示を足す",
+    "2クラス分出るか確認する"
+   ],
+   "quiz": {
+    "q": "関数にまとめる利点は？",
+    "options": [
+     "再利用できる",
+     "遅くなる",
+     "データが消える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-71",
+   "num": 71,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "探索の速さを比べる",
+   "guide": "ナビだよ。同じ探索でも、比べた回数を数えると速さの違いが数字で見えるよ。線形探索と二分探索を比べよう。",
+   "mission": "ミッション：target を 777 に変えて、比べた回数の差を見よう",
+   "chips": [
+    "計算量",
+    "探索",
+    "比較回数"
+   ],
+   "file": "main.py",
+   "code": "data = list(range(0, 2000, 2))\ntarget = 500\ncount = 0\nfor v in data:\n    count = count + 1\n    if v == target:\n        break\nprint(\"線形探索\", count, \"回\")\nlo, hi, count2 = 0, len(data) - 1, 0\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    count2 = count2 + 1\n    if data[mid] == target:\n        break\n    elif data[mid] < target:\n        lo = mid + 1\n    else:\n        hi = mid - 1\nprint(\"二分探索\", count2, \"回\")",
+   "check": "target\\s*=\\s*777",
+   "hint": "ヒント：target = 500 を 777 に変えるよ。ただし偶数だけのデータなので見つからない点にも注目だね。778なら見つかるよ。",
+   "steps": [
+    "実行して回数を比べる",
+    "target を変える",
+    "差がどう変わるか見る"
+   ],
+   "quiz": {
+    "q": "データが2倍になると二分探索の回数は？",
+    "options": [
+     "約1回増える",
+     "2倍になる",
+     "変わらない"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-72",
+   "num": 72,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "整列の速さを比べる",
+   "guide": "ナビだよ。バブルソートは隣同士を比べ続ける方法だよ。比較回数を数えると、データが増えたときの大変さが分かるね。",
+   "mission": "ミッション：data に 9 を追加して、比較回数の増え方を見よう",
+   "chips": [
+    "バブルソート",
+    "比較回数",
+    "計算量"
+   ],
+   "file": "main.py",
+   "code": "data = [5, 2, 8, 1, 7, 3]\ncount = 0\nn = len(data)\nfor i in range(n):\n    for j in range(n - 1 - i):\n        count = count + 1\n        if data[j] > data[j + 1]:\n            data[j], data[j + 1] = data[j + 1], data[j]\nprint(data)\nprint(\"比較\", count, \"回\")",
+   "check": "data\\s*=\\s*\\[[^\\]]*9[^\\]]*\\]",
+   "hint": "ヒント：data のリストに 9 を足すよ。要素が1つ増えると比較は何回増えるかな。",
+   "steps": [
+    "実行して比較回数を見る",
+    "9を追加する",
+    "回数の増え方を確認する"
+   ],
+   "quiz": {
+    "q": "要素数がnのバブルソート比較回数はおよそ？",
+    "options": [
+     "n回",
+     "n×n/2回",
+     "1回"
+    ],
+    "answerIndex": 1
+   }
+  },
+  {
+   "id": "py-73",
+   "num": 73,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "選択ソート",
+   "guide": "ナビだよ。選択ソートは、残りの中で一番小さいものを選んで前に置く方法だよ。トランプを並べる感覚に近いね。",
+   "mission": "ミッション：data の並びを逆順 [9, 7, 5, 3, 1] に変えて実行しよう",
+   "chips": [
+    "選択ソート",
+    "最小値",
+    "交換"
+   ],
+   "file": "main.py",
+   "code": "data = [4, 2, 7, 1, 5]\nfor i in range(len(data)):\n    m = i\n    for j in range(i + 1, len(data)):\n        if data[j] < data[m]:\n            m = j\n    data[i], data[m] = data[m], data[i]\n    print(i + 1, \"回目\", data)",
+   "check": "data\\s*=\\s*\\[9,\\s*7,\\s*5,\\s*3,\\s*1\\]",
+   "hint": "ヒント：data = [9, 7, 5, 3, 1] に書き換えるよ。",
+   "steps": [
+    "実行して途中経過を見る",
+    "逆順データに変える",
+    "並び替わる過程を追う"
+   ],
+   "quiz": {
+    "q": "選択ソートで毎回選ぶのは？",
+    "options": [
+     "一番小さい値",
+     "一番大きい値",
+     "真ん中"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-74",
+   "num": 74,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "再帰の計算回数を数える",
+   "guide": "ナビだよ。フィボナッチを素朴に再帰すると、同じ計算を何度も繰り返すよ。呼び出し回数を数えて確かめよう。",
+   "mission": "ミッション：fib(15) に変えて、呼び出し回数の増え方を見よう",
+   "chips": [
+    "再帰",
+    "フィボナッチ",
+    "計算回数"
+   ],
+   "file": "main.py",
+   "code": "calls = 0\ndef fib(n):\n    global calls\n    calls = calls + 1\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nprint(\"fib(10) =\", fib(10))\nprint(\"呼び出し\", calls, \"回\")",
+   "check": "fib\\(15\\)",
+   "hint": "ヒント：fib(10) の2か所を fib(15) に変えるよ。回数が一気に増えるはずだね。",
+   "steps": [
+    "実行して回数を見る",
+    "fib(15) に変える",
+    "増え方を確認する"
+   ],
+   "quiz": {
+    "q": "素朴な再帰フィボナッチの問題は？",
+    "options": [
+     "同じ計算の繰り返し",
+     "答えが違う",
+     "メモリ不足だけ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-75",
+   "num": 75,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "メモ化で速くする",
+   "guide": "ナビだよ。計算結果を覚えておくメモ化を使うと、再帰の無駄が消えるよ。辞書に結果を保存しよう。",
+   "mission": "ミッション：fib(50) を計算して、メモ化の速さを体感しよう",
+   "chips": [
+    "メモ化",
+    "辞書",
+    "高速化"
+   ],
+   "file": "main.py",
+   "code": "memo = {0: 0, 1: 1}\ndef fib(n):\n    if n in memo:\n        return memo[n]\n    memo[n] = fib(n - 1) + fib(n - 2)\n    return memo[n]\n\nprint(\"fib(30) =\", fib(30))\nprint(\"覚えた数\", len(memo))",
+   "check": "fib\\(50\\)",
+   "hint": "ヒント：fib(30) を fib(50) に変えるよ。メモ化なしでは終わらない大きさだね。",
+   "steps": [
+    "実行して結果を見る",
+    "fib(50) に変える",
+    "すぐ終わるか確認する"
+   ],
+   "quiz": {
+    "q": "メモ化とは？",
+    "options": [
+     "結果を覚えて再利用",
+     "メモを書く",
+     "消去する"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-76",
+   "num": 76,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "動的計画法の入口（階段）",
+   "guide": "ナビだよ。階段の上り方は、1段前と2段前の合計で決まるよ。小さい答えを積み上げるのが動的計画法だね。",
+   "mission": "ミッション：階段を 20 段に変えて、上り方の数を求めよう",
+   "chips": [
+    "動的計画法",
+    "漸化式",
+    "表"
+   ],
+   "file": "main.py",
+   "code": "n = 10\nways = [0] * (n + 1)\nways[0] = 1\nways[1] = 1\nfor i in range(2, n + 1):\n    ways[i] = ways[i - 1] + ways[i - 2]\nprint(n, \"段の上り方\", ways[n], \"通り\")",
+   "check": "n\\s*=\\s*20",
+   "hint": "ヒント：n = 10 を 20 に変えるよ。",
+   "steps": [
+    "実行して通り数を見る",
+    "20段に変える",
+    "数の増え方を確認する"
+   ],
+   "quiz": {
+    "q": "動的計画法の考え方は？",
+    "options": [
+     "小さい答えを積み上げる",
+     "全部試す",
+     "運に任せる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-77",
+   "num": 77,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "貪欲法でお釣りを出す",
+   "guide": "ナビだよ。大きい硬貨から使う貪欲法は、お釣り計算の定番だよ。日本の硬貨ではこれで最小枚数になるね。",
+   "mission": "ミッション：お釣りを 786 円に変えて、硬貨の組み合わせを出そう",
+   "chips": [
+    "貪欲法",
+    "硬貨",
+    "割り算"
+   ],
+   "file": "main.py",
+   "code": "change = 486\ncoins = [500, 100, 50, 10, 5, 1]\nfor coin in coins:\n    num = change // coin\n    change = change % coin\n    if num > 0:\n        print(coin, \"円\", num, \"枚\")",
+   "check": "change\\s*=\\s*786",
+   "hint": "ヒント：change = 486 を 786 に変えるよ。500円硬貨が使われるね。",
+   "steps": [
+    "実行して組み合わせを見る",
+    "786円に変える",
+    "枚数を確認する"
+   ],
+   "quiz": {
+    "q": "貪欲法とは？",
+    "options": [
+     "その場で一番良い選択を繰り返す",
+     "全部試す",
+     "ランダムに選ぶ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-78",
+   "num": 78,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "モデル化とシミュレーション",
+   "guide": "ナビだよ。現実を数式で表すのがモデル化だよ。感染が広がる様子を、簡単なルールでシミュレーションしよう。",
+   "mission": "ミッション：感染率 rate を 0.3 に変えて、広がり方の違いを見よう",
+   "chips": [
+    "モデル化",
+    "シミュレーション",
+    "情報I"
+   ],
+   "file": "main.py",
+   "code": "people = 1000\ninfected = 1\nrate = 0.2\nfor day in range(1, 11):\n    new = int(infected * rate * (people - infected) / people * 10)\n    infected = min(people, infected + new)\n    print(day, \"日目 感染者\", infected)",
+   "check": "rate\\s*=\\s*0\\.3",
+   "hint": "ヒント：rate = 0.2 を 0.3 に変えるよ。",
+   "steps": [
+    "実行して広がりを見る",
+    "rate を0.3に変える",
+    "10日目の人数を比べる"
+   ],
+   "quiz": {
+    "q": "モデル化とは？",
+    "options": [
+     "現実を数式やルールで表す",
+     "模型を作る",
+     "写真を撮る"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-79",
+   "num": 79,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "待ち行列シミュレーション",
+   "guide": "ナビだよ。レジの待ち時間もシミュレーションできるよ。到着と処理のバランスで、列の長さがどう変わるか見よう。",
+   "mission": "ミッション：レジを2台（処理能力 process = 6）に変えて、列の変化を見よう",
+   "chips": [
+    "待ち行列",
+    "シミュレーション",
+    "モデル"
+   ],
+   "file": "main.py",
+   "code": "queue = 0\narrivals = [4, 5, 3, 6, 4, 5, 3, 4]\nprocess = 3\nfor t, a in enumerate(arrivals, 1):\n    queue = queue + a\n    done = min(queue, process)\n    queue = queue - done\n    print(t, \"分目 列\", queue, \"人\")",
+   "check": "process\\s*=\\s*6",
+   "hint": "ヒント：process = 3 を 6 に変えるよ。列がたまらなくなるはずだね。",
+   "steps": [
+    "実行して列の長さを見る",
+    "処理能力を6に変える",
+    "列が減るか確認する"
+   ],
+   "quiz": {
+    "q": "列が伸び続ける条件は？",
+    "options": [
+     "到着が処理より多い",
+     "処理が速い",
+     "人がいない"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-80",
+   "num": 80,
+   "chapter": "章10 情報I・アルゴリズム",
+   "title": "計算量のまとめ",
+   "guide": "ナビだよ。アルゴリズムの速さは、データ量nに対して回数がどう増えるかで表すよ。n、n log n、nの2乗を比べてみよう。",
+   "mission": "ミッション：n を 10000 に変えて、差の大きさを実感しよう",
+   "chips": [
+    "計算量",
+    "オーダー",
+    "情報I"
+   ],
+   "file": "main.py",
+   "code": "import math\nn = 1000\nprint(\"n\", n)\nprint(\"n log n\", int(n * math.log2(n)))\nprint(\"nの2乗\", n * n)",
+   "check": "n\\s*=\\s*10000",
+   "hint": "ヒント：n = 1000 を 10000 に変えるよ。nの2乗だけ桁違いに増えるね。",
+   "steps": [
+    "実行して3つを比べる",
+    "n を10000に変える",
+    "差を確認する"
+   ],
+   "quiz": {
+    "q": "一番速く増える（大変な）のは？",
+    "options": [
+     "n",
+     "n log n",
+     "nの2乗"
+    ],
+    "answerIndex": 2
+   }
+  },
+  {
+   "id": "py-81",
+   "num": 81,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "ログのレベルを数える",
+   "guide": "ナビだよ。システムのログは行の先頭で種類が分かるよ。startswith で数えると、エラーの多さが一目で分かるね。",
+   "mission": "ミッション：log に \"ERROR: ディスク不足\" の行を追加しよう",
+   "chips": [
+    "ログ",
+    "startswith",
+    "集計"
+   ],
+   "file": "main.py",
+   "code": "log = \"\"\"INFO: 起動しました\nWARN: 容量が少なめです\nINFO: 保存しました\nERROR: 接続できません\nINFO: 終了しました\"\"\"\ncounts = {}\nfor line in log.splitlines():\n    level = line.split(\":\")[0]\n    counts[level] = counts.get(level, 0) + 1\nprint(counts)",
+   "check": "ERROR: ディスク不足",
+   "hint": "ヒント：log の文字列の中に新しい行を足すよ。三重引用符の中に書くのがポイントだね。",
+   "steps": [
+    "実行して集計を見る",
+    "ERROR行を追加する",
+    "ERRORが2になるか確認する"
+   ],
+   "quiz": {
+    "q": "line.split(\":\")[0] で取れるのは？",
+    "options": [
+     "レベルの部分",
+     "本文",
+     "行番号"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-82",
+   "num": 82,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "CSV風データを読み解く",
+   "guide": "ナビだよ。CSVはカンマ区切りの表データだよ。split で分ければ、ファイルがなくても文字列で練習できるね。",
+   "mission": "ミッション：csv に \"佐藤,88\" の行を追加して、平均を計算し直そう",
+   "chips": [
+    "CSV",
+    "split",
+    "表データ"
+   ],
+   "file": "main.py",
+   "code": "csv = \"名前,点数\\n田中,80\\n鈴木,92\\n高橋,75\"\nlines = csv.splitlines()\ntotal = 0\nfor line in lines[1:]:\n    name, score = line.split(\",\")\n    total = total + int(score)\n    print(name, score)\nprint(\"平均\", total / (len(lines) - 1))",
+   "check": "佐藤,88",
+   "hint": "ヒント：csv の文字列末尾に \\n佐藤,88 を足すよ。",
+   "steps": [
+    "実行して平均を見る",
+    "佐藤の行を足す",
+    "平均が変わるか確認する"
+   ],
+   "quiz": {
+    "q": "lines[1:] は何を除いている？",
+    "options": [
+     "見出し行",
+     "最後の行",
+     "名前"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-83",
+   "num": 83,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "CSV風データを作る",
+   "guide": "ナビだよ。逆に、データからCSV文字列を作ることもできるよ。join でつなぐと、表計算ソフトで開ける形になるね。",
+   "mission": "ミッション：rows に [\"みかん\", 120] を追加しよう",
+   "chips": [
+    "CSV",
+    "join",
+    "出力"
+   ],
+   "file": "main.py",
+   "code": "rows = [[\"りんご\", 150], [\"バナナ\", 100], [\"ぶどう\", 300]]\nlines = [\"商品,値段\"]\nfor name, price in rows:\n    lines.append(name + \",\" + str(price))\nprint(\"\\n\".join(lines))",
+   "check": "\\[\\\"みかん\\\",\\s*120\\]",
+   "hint": "ヒント：rows に [\"みかん\", 120] を足すよ。",
+   "steps": [
+    "実行してCSVを見る",
+    "みかんの行を足す",
+    "出力に行が増えるか確認する"
+   ],
+   "quiz": {
+    "q": "str(price) が必要な理由は？",
+    "options": [
+     "文字列とつなぐため",
+     "計算のため",
+     "並べ替えのため"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-84",
+   "num": 84,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "f文字列で整形する",
+   "guide": "ナビだよ。f文字列を使うと、値の埋め込みと桁そろえが一度にできるよ。表をきれいに表示しよう。",
+   "mission": "ミッション：値段の表示を {price:,} 円に変えて、カンマ区切りにしよう",
+   "chips": [
+    "f文字列",
+    "整形",
+    "桁そろえ"
+   ],
+   "file": "main.py",
+   "code": "items = [(\"ノート\", 1200), (\"ペン\", 150), (\"消しゴム\", 80)]\nfor name, price in items:\n    print(f\"{name:6} {price:5}円\")",
+   "check": "\\{price:,\\}",
+   "hint": "ヒント：{price:5} を {price:,} に変えるよ。1200 が 1,200 になるね。",
+   "steps": [
+    "実行して表を見る",
+    "カンマ区切りに変える",
+    "表示を確認する"
+   ],
+   "quiz": {
+    "q": "f文字列の目印は？",
+    "options": [
+     "文字列の前の f",
+     "末尾の f",
+     "#"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-85",
+   "num": 85,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "検索と置換の応用",
+   "guide": "ナビだよ。文章の中の言葉を数えたり置き換えたりするのは自動化の基本だよ。count と replace を使い分けよう。",
+   "mission": "ミッション：置換先を \"GakuCode\" に変えて、文章を書き換えよう",
+   "chips": [
+    "検索",
+    "置換",
+    "count"
+   ],
+   "file": "main.py",
+   "code": "text = \"Pythonは楽しい。Pythonで作品を作ろう。Python最高。\"\nprint(\"Pythonの数\", text.count(\"Python\"))\nprint(text.replace(\"Python\", \"プログラミング\"))",
+   "check": "replace\\(\\\"Python\\\",\\s*\\\"GakuCode\\\"\\)",
+   "hint": "ヒント：replace の2つ目の引数を \"GakuCode\" に変えるよ。",
+   "steps": [
+    "実行して数と置換を見る",
+    "置換先を変える",
+    "文章が変わるか確認する"
+   ],
+   "quiz": {
+    "q": "text.count(\"Python\") は何を返す？",
+    "options": [
+     "出現回数",
+     "文字数",
+     "位置"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-86",
+   "num": 86,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "単語の出現回数を数える",
+   "guide": "ナビだよ。文章を単語に分けて数えると、よく出る言葉が分かるよ。辞書で数えて並べ替えよう。",
+   "mission": "ミッション：text に \" cat\" を追加して、cat の回数を増やそう",
+   "chips": [
+    "単語",
+    "頻度",
+    "辞書"
+   ],
+   "file": "main.py",
+   "code": "text = \"cat dog cat bird dog cat\"\ncounts = {}\nfor word in text.split():\n    counts[word] = counts.get(word, 0) + 1\nfor word in sorted(counts, key=counts.get, reverse=True):\n    print(word, counts[word])",
+   "check": "text\\s*=\\s*\\\"[^\\\"]*cat cat\\\"",
+   "hint": "ヒント：text の末尾に cat をもう1つ足して \"... cat cat\" の形にしよう。",
+   "steps": [
+    "実行して頻度を見る",
+    "cat を追加する",
+    "回数が4になるか確認する"
+   ],
+   "quiz": {
+    "q": "sorted の reverse=True は？",
+    "options": [
+     "大きい順",
+     "小さい順",
+     "ランダム"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-87",
+   "num": 87,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "日付文字列を分解する",
+   "guide": "ナビだよ。\"2026-12-28\" のような日付は、split で年・月・日に分けられるよ。数字に直せば計算もできるね。",
+   "mission": "ミッション：date を \"2027-01-01\" に変えて表示しよう",
+   "chips": [
+    "日付",
+    "split",
+    "int変換"
+   ],
+   "file": "main.py",
+   "code": "date = \"2026-12-28\"\nyear, month, day = date.split(\"-\")\nprint(year, \"年\", int(month), \"月\", int(day), \"日\")\nprint(\"来年は\", int(year) + 1, \"年\")",
+   "check": "date\\s*=\\s*\\\"2027-01-01\\\"",
+   "hint": "ヒント：date の文字列を \"2027-01-01\" に書き換えるよ。",
+   "steps": [
+    "実行して分解結果を見る",
+    "日付を変える",
+    "来年の表示も確認する"
+   ],
+   "quiz": {
+    "q": "int(month) が必要な場面は？",
+    "options": [
+     "計算するとき",
+     "表示だけのとき",
+     "分ける時"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-88",
+   "num": 88,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "名簿を整形する",
+   "guide": "ナビだよ。名前のリストから敬称付きの名簿を自動で作れるよ。番号付けと組み合わせると出席簿らしくなるね。",
+   "mission": "ミッション：敬称を \"さん\" から \"くん\" に変えて表示しよう",
+   "chips": [
+    "名簿",
+    "enumerate",
+    "整形"
+   ],
+   "file": "main.py",
+   "code": "names = [\"田中\", \"鈴木\", \"高橋\"]\nfor i, name in enumerate(names, 1):\n    print(i, \"番\", name + \"さん\")",
+   "check": "\\\"くん\\\"",
+   "hint": "ヒント：name + \"さん\" の部分を \"くん\" に変えるよ。",
+   "steps": [
+    "実行して名簿を見る",
+    "敬称を変える",
+    "全員分変わるか確認する"
+   ],
+   "quiz": {
+    "q": "enumerate(names, 1) の 1 は？",
+    "options": [
+     "番号の開始値",
+     "要素数",
+     "ステップ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-89",
+   "num": 89,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "エラー行を分けて処理する",
+   "guide": "ナビだよ。データに数字でない行が混ざることはよくあるよ。try と except で、止まらずに分けて処理しよう。",
+   "mission": "ミッション：data に \"abc\" を追加して、エラー行として分けられるか見よう",
+   "chips": [
+    "try",
+    "except",
+    "エラー処理"
+   ],
+   "file": "main.py",
+   "code": "data = [\"80\", \"90\", \"欠席\", \"70\"]\nok, ng = [], []\nfor v in data:\n    try:\n        ok.append(int(v))\n    except ValueError:\n        ng.append(v)\nprint(\"数字\", ok, \"平均\", sum(ok) / len(ok))\nprint(\"数字でない\", ng)",
+   "check": "\\\"abc\\\"",
+   "hint": "ヒント：data のリストに \"abc\" を足すよ。",
+   "steps": [
+    "実行して分け方を見る",
+    "abc を追加する",
+    "ng に入るか確認する"
+   ],
+   "quiz": {
+    "q": "except ValueError はいつ動く？",
+    "options": [
+     "変換に失敗したとき",
+     "成功したとき",
+     "毎回"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-90",
+   "num": 90,
+   "chapter": "章11 自動化・テキスト処理",
+   "title": "自動レポートを生成する",
+   "guide": "ナビだよ。集計結果を文章に埋め込むと、報告書が自動で作れるよ。毎週のまとめも一瞬だね。",
+   "mission": "ミッション：レポートに最高点 max(scores) の行を追加しよう",
+   "chips": [
+    "レポート",
+    "自動化",
+    "f文字列"
+   ],
+   "file": "main.py",
+   "code": "scores = [72, 88, 95, 64, 81]\navg = sum(scores) / len(scores)\nreport = f\"\"\"週次レポート\n受験者: {len(scores)}人\n平均点: {avg:.1f}点\"\"\"\nprint(report)",
+   "check": "max\\(scores\\)",
+   "hint": "ヒント：report の中に {max(scores)} を使った行を足すよ。",
+   "steps": [
+    "実行してレポートを見る",
+    "最高点の行を足す",
+    "95が表示されるか確認する"
+   ],
+   "quiz": {
+    "q": "{avg:.1f} の意味は？",
+    "options": [
+     "小数第1位まで表示",
+     "1回だけ表示",
+     "1を足す"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-91",
+   "num": 91,
+   "chapter": "章12 総合作品・卒業",
+   "title": "卒業制作の企画を決める",
+   "guide": "ナビだよ。最後の章は卒業制作だよ。まずは企画を辞書にまとめて、作るものを言葉で決めよう。ここが一番大事な工程だね。",
+   "mission": "ミッション：plan の title を自分の作品名に書き換えよう（例: \"単語クイズ\"）",
+   "chips": [
+    "企画",
+    "辞書",
+    "卒業制作"
+   ],
+   "file": "main.py",
+   "code": "plan = {\n    \"title\": \"未定\",\n    \"target\": \"クラスメイト\",\n    \"feature\": \"クイズを出して点数を数える\",\n}\nfor key, value in plan.items():\n    print(key, \":\", value)",
+   "check": "\\\"title\\\"\\s*:\\s*\\\"(?!未定)[^\\\"]+\\\"",
+   "hint": "ヒント：\"未定\" を自分の作品名に書き換えるよ。引用符は残してね。",
+   "steps": [
+    "実行して企画書を見る",
+    "作品名を決めて書き換える",
+    "表示を確認する"
+   ],
+   "quiz": {
+    "q": "企画で最初に決めるべきことは？",
+    "options": [
+     "誰に何を作るか",
+     "色だけ",
+     "ファイル名"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-92",
+   "num": 92,
+   "chapter": "章12 総合作品・卒業",
+   "title": "データ構造を設計する",
+   "guide": "ナビだよ。作品のデータの形を先に決めると、後の実装が迷わないよ。クイズなら問題・選択肢・答えの組だね。",
+   "mission": "ミッション：questions に4問目の辞書を追加しよう",
+   "chips": [
+    "設計",
+    "データ構造",
+    "辞書"
+   ],
+   "file": "main.py",
+   "code": "questions = [\n    {\"q\": \"日本の首都は？\", \"a\": \"東京\"},\n    {\"q\": \"水の化学式は？\", \"a\": \"H2O\"},\n    {\"q\": \"1週間は何日？\", \"a\": \"7\"},\n]\nprint(\"問題数\", len(questions))\nfor item in questions:\n    print(item[\"q\"], \"→\", item[\"a\"])",
+   "check": "questions\\s*=\\s*\\[(?:[^\\]]*\\\"q\\\"){4}",
+   "hint": "ヒント：同じ形の辞書をもう1つ足すよ。カンマを忘れずにね。",
+   "steps": [
+    "実行して問題一覧を見る",
+    "4問目を追加する",
+    "問題数が4になるか確認する"
+   ],
+   "quiz": {
+    "q": "データの形を先に決める利点は？",
+    "options": [
+     "実装で迷わない",
+     "遅くなる",
+     "容量が増える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-93",
+   "num": 93,
+   "chapter": "章12 総合作品・卒業",
+   "title": "関数に分けて設計する",
+   "guide": "ナビだよ。作品を関数の部品に分けると、直す場所が見つけやすいよ。出題・判定・結果表示の3部品にしよう。",
+   "mission": "ミッション：show_result 関数に「満点おめでとう」の表示を追加しよう（score == total のとき）",
+   "chips": [
+    "関数分割",
+    "設計",
+    "部品化"
+   ],
+   "file": "main.py",
+   "code": "def judge(answer, correct):\n    return answer == correct\n\ndef show_result(score, total):\n    print(total, \"問中\", score, \"問正解\")\n\nanswers = [\"東京\", \"H2O\", \"6\"]\ncorrects = [\"東京\", \"H2O\", \"7\"]\nscore = sum(1 for a, c in zip(answers, corrects) if judge(a, c))\nshow_result(score, len(corrects))",
+   "check": "満点おめでとう",
+   "hint": "ヒント：show_result の中に if score == total: の分岐を足すよ。",
+   "steps": [
+    "実行して結果を見る",
+    "満点表示を追加する",
+    "条件の書き方を確認する"
+   ],
+   "quiz": {
+    "q": "関数に分ける利点は？",
+    "options": [
+     "直す場所が分かりやすい",
+     "行数が必ず減る",
+     "速くなる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-94",
+   "num": 94,
+   "chapter": "章12 総合作品・卒業",
+   "title": "コア機能を実装する",
+   "guide": "ナビだよ。設計ができたら中心の機能から作ろう。クイズの出題と採点が動けば、作品の骨格は完成だね。",
+   "mission": "ミッション：answers の3つ目を \"7\" に変えて、全問正解にしよう",
+   "chips": [
+    "実装",
+    "採点",
+    "zip"
+   ],
+   "file": "main.py",
+   "code": "questions = [(\"日本の首都は？\", \"東京\"), (\"水の化学式は？\", \"H2O\"), (\"1週間は何日？\", \"7\")]\nanswers = [\"東京\", \"H2O\", \"6\"]\nscore = 0\nfor (q, correct), answer in zip(questions, answers):\n    if answer == correct:\n        score = score + 1\n        print(q, \"正解\")\n    else:\n        print(q, \"不正解 答えは\", correct)\nprint(\"得点\", score, \"/\", len(questions))",
+   "check": "answers\\s*=\\s*\\[[^\\]]*\\\"7\\\"[^\\]]*\\]",
+   "hint": "ヒント：answers の \"6\" を \"7\" に変えるよ。",
+   "steps": [
+    "実行して採点を見る",
+    "答えを直して全問正解にする",
+    "得点を確認する"
+   ],
+   "quiz": {
+    "q": "zip は何をする？",
+    "options": [
+     "2つのリストを組にする",
+     "圧縮する",
+     "並べ替える"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-95",
+   "num": 95,
+   "chapter": "章12 総合作品・卒業",
+   "title": "表示を整えて仕上げる",
+   "guide": "ナビだよ。同じ機能でも、見出しや区切り線があると作品らしくなるよ。表示の整形は仕上げの大事な工程だね。",
+   "mission": "ミッション：区切り線を \"=\" * 30 に変えて、見出しを目立たせよう",
+   "chips": [
+    "表示",
+    "整形",
+    "仕上げ"
+   ],
+   "file": "main.py",
+   "code": "title = \"単語クイズ\"\nprint(\"-\" * 20)\nprint(\"  \" + title)\nprint(\"-\" * 20)\nprint(\"全3問、がんばろう\")",
+   "check": "\\\"=\\\"\\s*\\*\\s*30",
+   "hint": "ヒント：\"-\" * 20 を \"=\" * 30 に変えるよ。2か所あるね。",
+   "steps": [
+    "実行して見出しを見る",
+    "区切り線を変える",
+    "見た目を比べる"
+   ],
+   "quiz": {
+    "q": "\"-\" * 20 は何になる？",
+    "options": [
+     "-が20個",
+     "20から引く",
+     "エラー"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-96",
+   "num": 96,
+   "chapter": "章12 総合作品・卒業",
+   "title": "テストケースを書く",
+   "guide": "ナビだよ。作った関数が正しいかは、テストで確かめるのが確実だよ。assert を使うと、違ったらすぐ教えてくれるね。",
+   "mission": "ミッション：judge のテストをもう1つ追加しよう（assert judge(\"a\", \"b\") == False）",
+   "chips": [
+    "テスト",
+    "assert",
+    "検証"
+   ],
+   "file": "main.py",
+   "code": "def judge(answer, correct):\n    return answer == correct\n\nassert judge(\"東京\", \"東京\") == True\nassert judge(\"大阪\", \"東京\") == False\nprint(\"テスト合格\")",
+   "check": "assert judge\\(\\\"a\\\",\\s*\\\"b\\\"\\) == False",
+   "hint": "ヒント：assert の行をもう1つ足すよ。print の前に書こう。",
+   "steps": [
+    "実行してテスト合格を見る",
+    "テストを1つ足す",
+    "合格のままか確認する"
+   ],
+   "quiz": {
+    "q": "assert が失敗するとどうなる？",
+    "options": [
+     "エラーで止まる",
+     "無視される",
+     "自動で直る"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-97",
+   "num": 97,
+   "chapter": "章12 総合作品・卒業",
+   "title": "バグを見つけて直す",
+   "guide": "ナビだよ。平均がおかしいときは、途中の値を print して追うのが近道だよ。合計と件数を確かめよう。",
+   "mission": "ミッション：バグを直そう。合計を len(scores) で割る式に書き換えよう",
+   "chips": [
+    "デバッグ",
+    "print",
+    "平均"
+   ],
+   "file": "main.py",
+   "code": "scores = [80, 90, 100]\ntotal = sum(scores)\nprint(\"合計\", total, \"件数\", len(scores))\navg = total / 2\nprint(\"平均\", avg)",
+   "check": "total\\s*/\\s*len\\(scores\\)",
+   "hint": "ヒント：total / 2 の 2 を len(scores) に変えるよ。件数が変わっても正しくなるね。",
+   "steps": [
+    "実行して平均のおかしさに気づく",
+    "式を直す",
+    "平均90になるか確認する"
+   ],
+   "quiz": {
+    "q": "デバッグの基本は？",
+    "options": [
+     "途中の値を表示して追う",
+     "全部書き直す",
+     "運に任せる"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-98",
+   "num": 98,
+   "chapter": "章12 総合作品・卒業",
+   "title": "ユーザーの声を反映する",
+   "guide": "ナビだよ。使ってもらった感想は改善の宝だよ。「難しすぎる」という声には、ヒント表示の追加で応えよう。",
+   "mission": "ミッション：feedback に \"ヒントがほしい\" を追加して、改善リストを増やそう",
+   "chips": [
+    "改善",
+    "フィードバック",
+    "リスト"
+   ],
+   "file": "main.py",
+   "code": "feedback = [\"問題が難しい\", \"文字が小さい\"]\nimprovements = []\nfor voice in feedback:\n    improvements.append(\"改善: \" + voice)\nfor item in improvements:\n    print(item)",
+   "check": "\\\"ヒントがほしい\\\"",
+   "hint": "ヒント：feedback のリストに \"ヒントがほしい\" を足すよ。",
+   "steps": [
+    "実行して改善リストを見る",
+    "声を追加する",
+    "リストが増えるか確認する"
+   ],
+   "quiz": {
+    "q": "改善の優先順位を決める材料は？",
+    "options": [
+     "ユーザーの声",
+     "自分の好みだけ",
+     "偶然"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-99",
+   "num": 99,
+   "chapter": "章12 総合作品・卒業",
+   "title": "発表用まとめを作る",
+   "guide": "ナビだよ。発表では、作ったもの・工夫・学んだことを短く伝えるのがコツだよ。まとめをコードで生成してみよう。",
+   "mission": "ミッション：learned に \"テストの書き方\" を追加しよう",
+   "chips": [
+    "発表",
+    "まとめ",
+    "リスト"
+   ],
+   "file": "main.py",
+   "code": "title = \"単語クイズ\"\nlearned = [\"辞書の使い方\", \"関数の分け方\"]\nprint(\"作品:\", title)\nprint(\"学んだこと:\")\nfor item in learned:\n    print(\"- \" + item)",
+   "check": "learned\\s*=\\s*\\[[^\\]]*テストの書き方[^\\]]*\\]",
+   "hint": "ヒント：learned のリストに \"テストの書き方\" を足すよ。",
+   "steps": [
+    "実行してまとめを見る",
+    "学んだことを追加する",
+    "発表原稿らしくなったか確認する"
+   ],
+   "quiz": {
+    "q": "発表で伝えるべき3点は？",
+    "options": [
+     "作品・工夫・学び",
+     "色・形・大きさ",
+     "値段・重さ・速さ"
+    ],
+    "answerIndex": 0
+   }
+  },
+  {
+   "id": "py-100",
+   "num": 100,
+   "chapter": "章12 総合作品・卒業",
+   "title": "卒業制作の完成と振り返り",
+   "guide": "ナビだよ。Python100レッスンの最後だよ。作品の完成報告と振り返りをまとめて、コースを締めくくろう。ここまで来た君は、もう立派な作り手だね。",
+   "mission": "ミッション：next_goal を自分の次の目標に書き換えよう（例: \"Webコースも100レッスン\"）",
+   "chips": [
+    "卒業",
+    "振り返り",
+    "次の目標"
+   ],
+   "file": "main.py",
+   "code": "name = \"わたし\"\nwork = \"単語クイズ\"\nnext_goal = \"未定\"\nprint(name, \"の卒業制作:\", work)\nprint(\"Python100レッスン修了\")\nprint(\"次の目標:\", next_goal)",
+   "check": "next_goal\\s*=\\s*\\\"(?!未定)[^\\\"]+\\\"",
+   "hint": "ヒント：\"未定\" を自分の言葉に書き換えるよ。",
+   "steps": [
+    "実行して完成報告を見る",
+    "次の目標を書く",
+    "100レッスン修了を確認する"
+   ],
+   "quiz": {
+    "q": "プログラミングを続けるコツは？",
+    "options": [
+     "作りたいものを作り続ける",
+     "暗記だけ",
+     "一度で完璧を目指す"
+    ],
+    "answerIndex": 0
    }
   }
  ]
