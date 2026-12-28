@@ -15,7 +15,7 @@ Firebase プロジェクトの Auth でログインした場合だけ有効。
 GakuBoard プロジェクトの Auth でログインしても、GakuCode プロジェクトの
 Firestore ルールでは認証済みとして扱えない。
 
-そのため、サーバー側（GAS 等）で次を行う。
+そのため、サーバー側（Cloudflare Workers。GAS のクォータ回避のため）で次を行う。
 
 0. GakuBoard: ログイン済みユーザー＋契約確認のうえ、短命・使い捨ての起動トークンを発行し、
    GakuCode を `https://gakucode.gakuboard.f5.si/#launch=<token>` で開く。
@@ -32,8 +32,8 @@ Firestore ルールでは認証済みとして扱えない。
 5. ブラウザ: GakuCode プロジェクトへ `signInWithCustomToken`、Firestore へ保存
    - ルールはクレームで契約・学校・役割を強制する（`firestore.rules` 参照）
 
-サーバー実装は既存の GAS 方式（サービスアカウントで Firestore 読み取り＋
-カスタムトークン署名）を想定。秘密鍵はサーバー側のみに置く。
+サーバー実装は `workers/token-exchange.js`（サービスアカウントで Firestore 読み取り＋
+カスタムトークン署名）。秘密鍵は wrangler secret にのみ置く。
 
 ## 契約管理（GakuBoard スーパー管理）
 
@@ -47,12 +47,12 @@ GakuCabinet と同じ2段トグルを GakuBoard 側に追加する。
 ## Firestore コレクション（GakuCode プロジェクト）
 
 - `profiles/{uid}`: 表示名、役割、テナント・学校（クレームと一致する範囲のみ）
-- `progress/{uid}_{lessonId}`: レッスン進捗（course: web/python、lessonId: web-1〜30 / py-1〜30、完了日時）
+- `progress/{uid}_{lessonId}`: レッスン進捗（course: web/python、lessonId: web-1〜100 / py-1〜100、完了日時）
 - `works/{workId}`: 作品（所有者 uid、タイトル、コード、公開範囲）
 - `assignments/{assignmentId}`: 課題配信（先生、クラス、レッスン範囲、期限）
 - `submissions/{assignmentId}_{uid}`: 提出状態、先生コメント
 - `typingResults/{uid}_{timestamp}`: タイピング結果
-- `quizResults/{uid}_{chapterId}`: おまけ確認問題の結果
+- `quizResults/{uid}_{lessonId}`: おまけ確認問題の結果
 
 学校・クラス・名簿の正は GakuBoard 側に置き、GakuCode 側には複製しない
 （クレームで受け取る）。これで名簿の二重管理を避ける。
@@ -64,11 +64,10 @@ GakuCabinet と同じ2段トグルを GakuBoard 側に追加する。
   API キーのリファラー制限にも同ドメイン追加
 - DNS: `gakucode.gakuboard.f5.si` を GitHub Pages へ向ける（CNAME ファイルは配置済み）
 - GakuBoard スーパー管理に GakuCode 契約トグル（テナント＋学校）を追加
-- トークン交換サーバー（GAS）の作成とサービスアカウント権限設定
+- トークン交換サーバー（Cloudflare Workers）のデプロイとサービスアカウント権限設定（`workers/README.md`）
 - `js/config.js` に両プロジェクトの Firebase 設定を入れる
 
 ## 未決定
 
-- リポジトリの公開／非公開（GitHub Pages でドメイン公開するなら公開が前提）
 - 契約料金・プラン区分
 - 招待なしアカウント（GakuBoard にプロフィールがない人）の扱い

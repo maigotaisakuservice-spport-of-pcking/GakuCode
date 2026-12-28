@@ -1,0 +1,23 @@
+# GakuCode トークン交換サーバー（Cloudflare Workers）設定例
+# 秘密値はここに書かない。wrangler secret put で入れる（workers/README.md 参照）。
+name = "gakucode-token-exchange"
+main = "token-exchange.js"
+compatibility_date = "2026-01-01"
+
+# 非秘密の設定のみここに置く。プロジェクトID等は実際の値に置き換える。
+[vars]
+GAKUBOARD_PROJECT_ID = ""
+# GakuBoard 側スキーマが既定と違う場合のみ以下を設定する
+# PROFILE_COLLECTION = "users"
+# TENANT_COLLECTION = "tenants"
+# SCHOOL_COLLECTION = "schools"
+# FIELD_TENANT_ID = "tenantId"
+# FIELD_SCHOOL_ID = "schoolId"
+# FIELD_CLASS_IDS = "classIds"
+# FIELD_ROLE = "role"
+# FIELD_DISPLAY_NAME = "displayName"
+# FIELD_TENANT_CONTRACT = "gakucodeContract"
+# FIELD_SCHOOL_ENABLED = "gakucodeEnabled"
+
+# 独自ドメインで公開する場合の例（任意）
+# routes = [{ pattern = "auth.gakucode.gakuboard.f5.si", custom_domain = true }]

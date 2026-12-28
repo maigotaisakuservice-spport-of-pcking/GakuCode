@@ -35,17 +35,29 @@
         '<button class="btn" id="login-google" style="width:100%;margin-bottom:10px">Googleでログイン</button>' +
         '<button class="btn2" id="login-ms" style="width:100%">Microsoftでログイン</button>' +
         '<p class="note" id="login-msg">' +
-        (window.GakuCodeAuth.configured ? "" : "現在は設定未投入のため、押すとデモログインになります。") +
-        "</p></div>";
+        (window.GakuCodeAuth.configured ? "契約が有効な学校のアカウントでログインしてください。" : "現在は設定未投入のため、押すとデモログインになります。") +
+        "</p>" +
+        (window.GakuCodeAuth.demoForced ? "" :
+          '<hr style="border:0;border-top:1px solid #dde7e0;margin:16px 0">' +
+          '<button class="btn2" id="open-demo" style="width:100%">デモを見る</button>' +
+          '<p class="note">契約前でも、デモで全画面とレッスンを体験できます。</p>') +
+        "</div>";
     },
     home: function () {
+      var webDone = doneCount("web"), pyDone = doneCount("py");
+      var webPct = Math.round(webDone / LESSONS.web.length * 100);
+      var pyPct = Math.round(pyDone / LESSONS.py.length * 100);
+      function nextLesson(course) {
+        var l = LESSONS[course].filter(function (x) { return !window.GakuCodeDB.isDone(x.id); })[0];
+        return l ? "次はレッスン" + l.num + "「" + l.title + "」" : "全レッスンクリア済み";
+      }
       return head("こんにちは", "続きからすぐ再開できます。今日も少しずつ進めましょう。") +
         '<div class="cards">' +
-        '<div class="card"><h3>Webコース</h3><p>HTML / CSS / JavaScript<br>レッスン3「ボタンで動かす」</p>' + bar(35) +
-        '<p>進捗 35%</p><br><button class="btn" data-go="lesson" data-course="web">続きから</button></div>' +
-        '<div class="card"><h3>Pythonコース</h3><p>基礎からデータ分析まで<br>レッスン4「リストと平均」</p>' + bar(40) +
-        '<p>進捗 40%</p><br><button class="btn2" data-go="lesson" data-course="py">開く</button></div>' +
-        '<div class="card"><h3>タイピング</h3><p>今日の練習 5分<br>正確さ 94%</p><br><button class="btn2" data-go="typing">練習する</button></div>' +
+        '<div class="card"><h3>Webコース</h3><p>HTML / CSS / JavaScript<br>' + nextLesson("web") + "</p>" + bar(webPct) +
+        "<p>進捗 " + webPct + "%（" + webDone + "/" + LESSONS.web.length + '）</p><br><button class="btn" data-go="lesson" data-course="web">続きから</button></div>' +
+        '<div class="card"><h3>Pythonコース</h3><p>基礎からデータ分析まで<br>' + nextLesson("py") + "</p>" + bar(pyPct) +
+        "<p>進捗 " + pyPct + "%（" + pyDone + "/" + LESSONS.py.length + '）</p><br><button class="btn2" data-go="lesson" data-course="py">開く</button></div>' +
+        '<div class="card"><h3>タイピング</h3><p>60秒の練習で<br>正確さと速さを測ります</p><br><button class="btn2" data-go="typing">練習する</button></div>' +
         '<div class="card"><h3>マイ作品</h3><p>作ったページやプログラム<br>保存して見返せます</p><br><button class="btn2" data-go="works">作品を見る</button></div></div>';
     },
     course: function () {
@@ -84,6 +96,7 @@
         '<div class="actions"><button class="btn" id="run">実行する</button>' +
         '<button class="btn2" id="check">できたかチェック</button>' +
         '<button class="btn2" id="hint">ヒント</button>' +
+        '<button class="btn2" id="save-work">作品として保存</button>' +
         "<button class=\"btn2\" id=\"prev-lesson\">前のレッスン</button>" +
         "<button class=\"btn2\" id=\"next-lesson\">次のレッスン</button>" +
         '<button class="btn2" id="switch-course">' + (lessonCourse === "web" ? "Pythonコースへ" : "Webコースへ") + "</button></div>" +
@@ -116,43 +129,50 @@
         '<p class="msg" id="msg"></p><div id="t-result"></div></div>';
     },
     works: function () {
-      var works = [["自己紹介ページ", "Webコース 章2"], ["おみくじ", "Webコース 章4・作成中"],
-        ["テストの平均", "Pythonコース 章4"], ["数当てゲーム", "Pythonコース 作品"]];
-      return head("マイ作品", "作ったWebページやプログラムを保存できます。") +
-        '<div class="cards">' + works.map(function (w) {
-          return '<div class="card"><h3>' + w[0] + "</h3><p>" + w[1] + "</p></div>";
-        }).join("") + "</div>";
+      return head("マイ作品", "作ったWebページやプログラムを保存できます。レッスン画面の「作品として保存」から追加できます。") +
+        '<div id="works-list"><p class="lead">読み込んでいます…</p></div>';
     },
     teacher: function () {
-      return head("1年A組 進捗一覧", "誰がどこまで進んだか、止まっている生徒が分かります。") +
-        "<table><tr><th>生徒</th><th class='num'>Web</th><th class='num'>Python</th><th>最終学習</th></tr>" +
-        "<tr><td>生徒A</td><td class='num'>35%</td><td class='num'>40%</td><td>今日</td></tr>" +
-        "<tr><td>生徒B</td><td class='num'>60%</td><td class='num'>20%</td><td>昨日</td></tr>" +
-        "<tr><td>生徒C</td><td class='num'>10%</td><td class='num'>0%</td><td>5日前</td></tr></table>" +
-        '<p class="actions"><button class="btn2">CSV出力</button></p>';
+      return head("クラス進捗一覧", "誰がどこまで進んだか、止まっている生徒が分かります。") +
+        '<div id="teacher-list"><p class="lead">読み込んでいます…</p></div>';
     },
     assign: function () {
-      return head("課題を配信", "クラス・レッスン・期限を指定します。") +
-        '<div class="card" style="max-width:520px">' +
-        '<input class="input" value="クラス：1年A組">' +
-        '<input class="input" value="課題：Webコース レッスン3〜4">' +
-        '<input class="input" value="期限：2027/01/15">' +
-        '<button class="btn" id="assign-btn">配信する</button><p class="msg" id="msg"></p></div>';
+      return head("課題を配信", "クラス・レッスン範囲・期限を指定します。") +
+        '<div class="card" style="max-width:560px">' +
+        '<label>クラスID<input class="input" id="assign-class" placeholder="例: class-1a"></label>' +
+        '<label>課題名<input class="input" id="assign-title" placeholder="例: Webコース レッスン3〜4"></label>' +
+        '<label>コース<select class="input" id="assign-course"><option value="web">Web</option><option value="python">Python</option></select></label>' +
+        '<label>レッスン範囲<input class="input" id="assign-from" type="number" min="1" max="100" placeholder="開始"> ' +
+        '<input class="input" id="assign-to" type="number" min="1" max="100" placeholder="終了"></label>' +
+        '<label>期限<input class="input" id="assign-due" type="date"></label>' +
+        '<button class="btn" id="assign-btn">配信する</button><p class="msg" id="msg"></p></div>' +
+        '<h3 style="margin:20px 0 8px">配信済みの課題</h3><div id="assign-list"><p class="lead">読み込んでいます…</p></div>';
     },
     detail: function () {
-      return head("生徒A の学習記録", "レッスン履歴、作品、タイピングの推移を見られます。") +
-        '<div class="cards"><div class="card"><h3>進捗</h3><p>Web 35%／Python 40%</p>' + bar(38) + "</div>" +
-        '<div class="card"><h3>作品</h3><p>自己紹介ページ<br>テストの平均</p></div></div>' +
-        '<p class="actions"><button class="btn2">作品を開く</button><button class="btn2">コメントを送る</button></p>';
+      var webDone = doneCount("web"), pyDone = doneCount("py");
+      var pct = Math.round((webDone + pyDone) / (LESSONS.web.length + LESSONS.py.length) * 100);
+      return head("学習記録", "レッスン履歴、作品、タイピングの推移を見られます。") +
+        '<div class="cards"><div class="card"><h3>進捗</h3><p>Web ' + webDone + "/" + LESSONS.web.length +
+        "／Python " + pyDone + "/" + LESSONS.py.length + "</p>" + bar(pct) + "<p>" + pct + '%</p></div>' +
+        '<div class="card"><h3>タイピング直近</h3><div id="detail-typing"><p>読み込んでいます…</p></div></div>' +
+        '<div class="card"><h3>作品</h3><div id="detail-works"><p>読み込んでいます…</p></div></div></div>';
     },
     admin: function () {
-      var rows = [["クラス", "12クラス"], ["先生", "18人"], ["生徒", "420人"], ["利用コース", "Web／Python"]];
-      return head("学校管理", "クラス・先生・生徒アカウントを管理します。") +
+      var sess = window.GakuCodeAuth.getSession();
+      var claims = (sess && sess.claims) || {};
+      var rows = [
+        ["利用コース", "Web／Python（各100レッスン）"],
+        ["あなたの役割", claims.role || (sess && sess.demo ? "デモ" : "未ログイン")],
+        ["学校ID", claims.schoolId || "-"],
+        ["テナントID", claims.tenantId || "-"],
+        ["契約", claims.gakucodeContract ? "有効" : (sess && sess.demo ? "デモ" : "未確認")]
+      ];
+      return head("学校管理", "契約・学校・役割は GakuBoard 側で管理され、ここでは確認のみできます。") +
         rows.map(function (r) {
-          return '<div class="row"><span>' + r[0] + "</span><small>" + r[1] + "</small></div>";
-        }).join("") +
-        '<p class="actions"><button class="btn2">名簿CSV取込</button><button class="btn2">招待リンク発行</button></p>';
-    }  };
+          return '<div class="row"><span>' + r[0] + "</span><small>" + esc(r[1]) + "</small></div>";
+        }).join("");
+    }
+  };
 
   function renderNav() {
     sidebar.innerHTML = NAV.map(function (g) {
@@ -196,6 +216,107 @@
     });
   }
 
+
+  function loadWorks() {
+    var el = document.getElementById("works-list");
+    if (!el) return;
+    window.GakuCodeDB.listWorks().then(function (works) {
+      if (!works.length) {
+        el.innerHTML = '<div class="card"><p>まだ作品がありません。レッスン画面の「作品として保存」から追加できます。</p></div>';
+        return;
+      }
+      el.innerHTML = '<div class="cards">' + works.map(function (w) {
+        return '<div class="card"><h3>' + esc(w.title) + "</h3><p>" +
+          (w.course === "python" ? "Python" : "Web") + "／" + esc(String(w.updatedAt || "").slice(0, 10)) +
+          '</p><p class="actions"><button class="btn2 work-open" data-id="' + esc(w.id) + '">コードを見る</button>' +
+          '<button class="btn2 work-delete" data-id="' + esc(w.id) + '">削除</button></p>' +
+          '<pre class="output" style="display:none;white-space:pre-wrap"></pre></div>';
+      }).join("") + "</div>";
+      el.querySelectorAll(".work-open").forEach(function (b) {
+        b.onclick = function () {
+          var w = works.filter(function (x) { return x.id === b.dataset.id; })[0];
+          var pre = b.closest(".card").querySelector("pre");
+          pre.textContent = w ? w.code : "";
+          pre.style.display = pre.style.display === "none" ? "block" : "none";
+        };
+      });
+      el.querySelectorAll(".work-delete").forEach(function (b) {
+        b.onclick = function () {
+          window.GakuCodeDB.deleteWork(b.dataset.id).then(loadWorks).catch(function () {});
+        };
+      });
+    }).catch(function () {
+      el.innerHTML = '<div class="card"><p>作品を読み込めませんでした。ログイン状態を確認してください。</p></div>';
+    });
+  }
+
+  function loadTeacher() {
+    var el = document.getElementById("teacher-list");
+    if (!el) return;
+    window.GakuCodeDB.listSchoolProgress().then(function (rows) {
+      if (rows === null) {
+        el.innerHTML = "<table><tr><th>生徒</th><th class='num'>Web</th><th class='num'>Python</th><th>最終学習</th></tr>" +
+          "<tr><td>生徒A（デモ）</td><td class='num'>35%</td><td class='num'>40%</td><td>今日</td></tr>" +
+          "<tr><td>生徒B（デモ）</td><td class='num'>60%</td><td class='num'>20%</td><td>昨日</td></tr></table>" +
+          '<p class="note">デモ表示です。本番では自校の実進捗が集計表示されます。</p>';
+        return;
+      }
+      if (!rows.length) {
+        el.innerHTML = '<div class="card"><p>まだ進捗データがありません。</p></div>';
+        return;
+      }
+      var byUid = {};
+      rows.forEach(function (r) {
+        if (!byUid[r.uid]) byUid[r.uid] = { web: 0, python: 0, last: "" };
+        if (r.done) byUid[r.uid][r.course === "python" ? "python" : "web"] += 1;
+        if (String(r.updatedAt || "") > byUid[r.uid].last) byUid[r.uid].last = String(r.updatedAt || "");
+      });
+      el.innerHTML = "<table><tr><th>生徒UID</th><th class='num'>Web</th><th class='num'>Python</th><th>最終学習</th></tr>" +
+        Object.keys(byUid).map(function (u) {
+          var a = byUid[u];
+          return "<tr><td>" + esc(u) + "</td><td class='num'>" + a.web + "/" + LESSONS.web.length +
+            "</td><td class='num'>" + a.python + "/" + LESSONS.py.length + "</td><td>" +
+            esc(a.last.slice(0, 10)) + "</td></tr>";
+        }).join("") + "</table>";
+    }).catch(function () {
+      el.innerHTML = '<div class="card"><p>進捗を読み込めませんでした。先生権限と通信を確認してください。</p></div>';
+    });
+  }
+
+  function loadAssignments() {
+    var el = document.getElementById("assign-list");
+    if (!el) return;
+    window.GakuCodeDB.listAssignments().then(function (rows) {
+      el.innerHTML = rows.length ? rows.map(function (a) {
+        return '<div class="row"><span>' + esc(a.title || "(無題)") + "（" + esc(a.classId || "-") + "）</span><small>期限 " +
+          esc(a.dueDate || "-") + "</small></div>";
+      }).join("") : '<p class="lead">配信済みの課題はありません。</p>';
+    }).catch(function () {
+      el.innerHTML = '<p class="lead">課題を読み込めませんでした。</p>';
+    });
+  }
+
+  function loadDetail() {
+    var t = document.getElementById("detail-typing");
+    var w = document.getElementById("detail-works");
+    if (!t && !w) return;
+    if (t) {
+      window.GakuCodeDB.listTypingResults().then(function (rows) {
+        t.innerHTML = rows.length
+          ? "<p>直近: ランク " + esc(rows[0].rank || "-") + "／正確さ " + esc(rows[0].accuracy) +
+            "%／速さ " + esc(rows[0].speed) + "文字/分<br><small>" + esc(String(rows[0].createdAt || "").slice(0, 10)) + "</small></p>"
+          : "<p>まだ記録がありません。</p>";
+      }).catch(function () { t.innerHTML = "<p>読み込めませんでした。</p>"; });
+    }
+    if (w) {
+      window.GakuCodeDB.listWorks().then(function (works) {
+        w.innerHTML = works.length
+          ? "<p>" + works.slice(0, 5).map(function (x) { return esc(x.title); }).join("<br>") + "</p>"
+          : "<p>まだ作品がありません。</p>";
+      }).catch(function () { w.innerHTML = "<p>読み込めませんでした。</p>"; });
+    }
+  }
+
   function bind() {
     main.querySelectorAll("[data-go]").forEach(function (b) {
       b.onclick = function () {
@@ -208,15 +329,29 @@
       if (!btn) return;
       btn.onclick = function () {
         var provider = kind === "ms" ? "microsoft" : "google";
+        var m = document.getElementById("login-msg");
+        if (m) m.textContent = "ログイン中…";
         window.GakuCodeAuth.signIn(provider).then(function (r) {
-          userPill.textContent = r.demo ? "デモログイン中" : (r.email || "ログイン中");
+          return window.GakuCodeDB.loadProgress().then(function () { return r; });
+        }).then(function (r) {
+          userPill.textContent = r.demo ? "デモモード" : (r.displayName || r.email || "ログイン中");
           current = "home"; render();
-        }).catch(function () {
-          var m = document.getElementById("login-msg");
-          if (m) m.textContent = "ログインに失敗しました。もう一度お試しください。";
+        }).catch(function (err) {
+          var m2 = document.getElementById("login-msg");
+          if (!m2) return;
+          m2.textContent = err && err.code === "no-contract"
+            ? "契約が必要です。GakuCode の契約が有効な学校のアカウントでログインしてください。契約状況は学校管理者・GakuBoard スーパー管理で確認できます。"
+            : "ログインに失敗しました。もう一度お試しください。";
         });
       };
     });
+    var openDemo = document.getElementById("open-demo");
+    if (openDemo) {
+      openDemo.onclick = function () {
+        try { sessionStorage.setItem("gakucode-demo-entry", "1"); } catch (e) {}
+        location.href = "demo/";
+      };
+    }
     var run = document.getElementById("run");
     if (run) {
       run.onclick = function () {
@@ -238,8 +373,11 @@
         var code = document.getElementById("code").value;
         var ok = new RegExp(curLesson().check).test(code);
         if (ok) {
-          window.GakuCodeDB.setLessonDone(curLesson().id);
-          setMsg("クリアです。次のレッスンへ進めます。章末のおまけ確認問題も任意でどうぞ。", true);
+          window.GakuCodeDB.setLessonDone(curLesson().id).then(function () {
+            setMsg("クリアです。進捗を保存しました。次のレッスンへ進めます。", true);
+          }).catch(function () {
+            setMsg("クリアです。ただし進捗の保存に失敗しました。通信を確認してください。", false);
+          });
         } else {
           setMsg("まだ途中です。ヒントを見て直してみましょう。", false);
         }
@@ -247,6 +385,22 @@
     }
     var hint = document.getElementById("hint");
     if (hint) hint.onclick = function () { setMsg(curLesson().hint, false); };
+    var saveWork = document.getElementById("save-work");
+    if (saveWork) {
+      saveWork.onclick = function () {
+        var L = curLesson();
+        window.GakuCodeDB.saveWork({
+          title: L.title + "（レッスン" + L.num + "）",
+          course: lessonCourse === "py" ? "python" : "web",
+          lessonId: L.id,
+          code: document.getElementById("code").value
+        }).then(function () {
+          setMsg("作品として保存しました。マイ作品から見返せます。", true);
+        }).catch(function () {
+          setMsg("作品の保存に失敗しました。ログイン状態と通信を確認してください。", false);
+        });
+      };
+    }
     var sw = document.getElementById("switch-course");
     if (sw) sw.onclick = function () { lessonCourse = lessonCourse === "web" ? "py" : "web"; render(); };
     main.querySelectorAll(".open-lesson").forEach(function (b) {
@@ -258,7 +412,9 @@
     if (next) next.onclick = function () { lessonIndex[lessonCourse] = Math.min(LESSONS[lessonCourse].length - 1, lessonIndex[lessonCourse] + 1); render(); };
     main.querySelectorAll(".quiz-opt").forEach(function (b) {
       b.onclick = function () {
-        setMsg(b.dataset.ok === "1" ? "正解です。" : "惜しい。もう一度考えてみましょう。", b.dataset.ok === "1");
+        var correct = b.dataset.ok === "1";
+        window.GakuCodeDB.saveQuizResult({ lessonId: curLesson().id, correct: correct }).catch(function () {});
+        setMsg(correct ? "正解です。" : "惜しい。もう一度考えてみましょう。", correct);
       };
     });
     var tStart = document.getElementById("typing-start");
@@ -300,7 +456,11 @@
         var rank = score >= 220 ? "S" : score >= 170 ? "A" : score >= 120 ? "B" : score >= 80 ? "C" : score >= 45 ? "D" : "E";
         document.getElementById("t-result").innerHTML =
           '<p class="rank">ランク ' + rank + "</p><p>入力 " + total + "文字／正確さ " + acc + "%／速さ " + speed + "文字/分</p>";
-        setMsg("おつかれさまでした。もう一度挑戦できます。", true);
+        window.GakuCodeDB.saveTypingResult({
+          total: total, correct: tState.correct, miss: tState.miss,
+          accuracy: acc, speed: speed, rank: rank
+        }).catch(function () {});
+        setMsg("おつかれさまでした。結果を保存しました。もう一度挑戦できます。", true);
         tStart.disabled = false;
       }
       tStart.onclick = function () {
@@ -334,7 +494,27 @@
       };
     }
     var assign = document.getElementById("assign-btn");
-    if (assign) assign.onclick = function () { setMsg("配信しました（デモ）。", true); };
+    if (assign) {
+      assign.onclick = function () {
+        window.GakuCodeDB.createAssignment({
+          classId: document.getElementById("assign-class").value.trim(),
+          title: document.getElementById("assign-title").value.trim(),
+          course: document.getElementById("assign-course").value,
+          lessonFrom: Number(document.getElementById("assign-from").value) || null,
+          lessonTo: Number(document.getElementById("assign-to").value) || null,
+          dueDate: document.getElementById("assign-due").value
+        }).then(function () {
+          setMsg("課題を配信しました。", true);
+          loadAssignments();
+        }).catch(function () {
+          setMsg("配信に失敗しました。先生権限と通信を確認してください。", false);
+        });
+      };
+    }
+    loadWorks();
+    loadTeacher();
+    loadAssignments();
+    loadDetail();
   }
 
   function render() {
@@ -479,7 +659,53 @@
       "</div>";
   }
 
+  // デモ入口ゲート: demo/ への直接アクセスは入れない。
+  // 本体のログイン画面「デモを見る」から来た場合のみ
+  // （クリック時に sessionStorage フラグを立てる。リファラー判定も併用）。
+  function checkDemoGate() {
+    try {
+      if (sessionStorage.getItem("gakucode-demo-entry") === "1") return true;
+      if (document.referrer) {
+        var refHost = new URL(document.referrer).hostname;
+        if (refHost === "gakucode.gakuboard.f5.si" || refHost === location.hostname) return true;
+      }
+    } catch (e) { /* 判定失敗時は閉じる */ }
+    return false;
+  }
+  function showDemoGateBlocked() {
+    sidebar.innerHTML = "";
+    userPill.style.display = "none";
+    main.innerHTML =
+      '<div class="card" style="max-width:680px;margin:40px auto;padding:36px">' +
+      '<p style="text-align:center"><span class="tag" style="background:#ffe9e7;color:#b42318;font-size:15px;padding:6px 14px">アクセスできません</span></p>' +
+      '<h1 style="text-align:center">デモへは本体から入ってください</h1>' +
+      '<p class="lead" style="text-align:center">このURLへ直接アクセスしても、デモは開けません。</p>' +
+      "<p>GakuCode 本体のログイン画面にある「デモを見る」から入ると、全画面とレッスンを体験できます。" +
+      "ご契約校の方は、GakuBoard のメニューから GakuCode を開いてください。</p>" +
+      '<p class="actions" style="justify-content:center"><a class="btn" href="../" style="text-decoration:none">GakuCode 本体トップへ</a></p>' +
+      "</div>";
+  }
+
   setupKeyboardManual();
 
-  if (checkLaunchGate()) { render(); } else { showGateBlocked(); }
+  if (window.GakuCodeAuth.demoForced) {
+    // demo/ 配下: デモモード強制。本番の契約データには触れない。
+    if (checkDemoGate()) {
+      userPill.textContent = "デモモード";
+      render();
+    } else {
+      showDemoGateBlocked();
+    }
+  } else if (checkLaunchGate()) {
+    userPill.textContent = window.GakuCodeAuth.configured ? "ログイン前" : "設定未投入";
+    // 本番セッションが残っていれば復元して進捗を読み込む。
+    window.GakuCodeAuth.restore().then(function (sess) {
+      if (sess) {
+        userPill.textContent = sess.displayName || sess.email || "ログイン中";
+        return window.GakuCodeDB.loadProgress();
+      }
+    }).catch(function () {}).then(function () { render(); });
+  } else {
+    showGateBlocked();
+  }
 })();

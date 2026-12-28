@@ -1,5 +1,5 @@
 rules_version = '2';
-// GakuCode プロジェクト用 Firestore ルール（案）
+// GakuCode プロジェクト用 Firestore ルール
 // 前提: GakuBoard Auth の ID トークンをサーバーで検証し、
 // 契約・学校・役割クレーム付きカスタムトークンでログインしている。
 service cloud.firestore {
@@ -45,18 +45,26 @@ service cloud.firestore {
     // 課題配信: 先生のみ作成・編集。自校の生徒は読める。
     match /assignments/{assignmentId} {
       allow read: if contracted() && resource.data.schoolId == schoolId();
-      allow create, update, delete: if contracted() && isTeacher()
+      allow create, update: if contracted() && isTeacher()
         && request.resource.data.schoolId == schoolId();
+      allow delete: if contracted() && isTeacher()
+        && resource.data.schoolId == schoolId();
     }
 
-    // 提出: 生徒は自分の提出のみ。先生コメントは先生のみ書ける。
+    // 提出: 生徒は自分の提出のみ（先生コメントは書けない）。
+    // 先生は自校の提出へコメント・差し戻しができる。
     match /submissions/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
         || (isTeacher() && resource.data.schoolId == schoolId()));
-      allow create, update: if contracted() && (
-        (request.resource.data.uid == request.auth.uid
-          && !('teacherComment' in request.resource.data.diff(resource.data).affectedKeys()))
-        || (isTeacher() && request.resource.data.schoolId == schoolId())
+      allow create: if contracted() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.schoolId == schoolId()
+        && !('teacherComment' in request.resource.data);
+      allow update: if contracted() && (
+        (resource.data.uid == request.auth.uid
+          && request.resource.data.uid == resource.data.uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherComment']))
+        || (isTeacher() && resource.data.schoolId == schoolId()
+          && request.resource.data.uid == resource.data.uid)
       );
       allow delete: if false;
     }
@@ -65,13 +73,15 @@ service cloud.firestore {
     match /typingResults/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
         || (isTeacher() && resource.data.schoolId == schoolId()));
-      allow create: if contracted() && request.resource.data.uid == request.auth.uid;
+      allow create: if contracted() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.schoolId == schoolId();
       allow update, delete: if false;
     }
     match /quizResults/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
         || (isTeacher() && resource.data.schoolId == schoolId()));
-      allow create, update: if contracted() && request.resource.data.uid == request.auth.uid;
+      allow create, update: if contracted() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.schoolId == schoolId();
       allow delete: if false;
     }
 

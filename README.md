@@ -21,18 +21,37 @@ Firebase の UID をクライアントからそのまま別プロジェクトに
 
 1. ブラウザ: GakuBoard の Firebase Auth で Google / Microsoft ログイン
 2. ブラウザ: Firebase ID トークンを取得
-3. サーバー（GAS 等）: ID トークンを検証（署名・aud・exp）
+3. サーバー（Cloudflare Workers）: ID トークンを検証（署名・aud・exp）
 4. サーバー: 契約確認のうえ、GakuCode プロジェクト用カスタムトークンを発行（クレーム: tenantId/schoolId/role/契約）
 
-未ログイン／設定未投入の間はデモモードで動き、進捗は localStorage に保存する（DBアダプタ差し替え前提）。
+実装済み: `js/auth.js`（ログイン→トークン交換→カスタムトークン）、`js/db.js`
+（Firestore: 進捗・作品・タイピング・確認問題・課題・提出）、`workers/token-exchange.js`
+（IDトークン検証＋契約確認＋カスタムトークン発行。GAS のクォータ回避のため Workers）。
+設定3点（下記）が揃うと本番モードになり、デモ表示は出ない。
 
-## 本番投入時に必要な作業
-- Firebase Authentication の承認済みドメインに GakuCode のドメインを追加
-- ブラウザ用 API キーの HTTP リファラー制限に GakuCode のドメインを追加
-  （GakuBoard のキーは gakuboard.f5.si / github.io に制限済みのため、そのままでは新ドメインで動かない）
-- `js/config.js` に Firebase 設定を入れる（`js/config.example.js` 参照。設定値はリポジトリに秘密として扱わないが、ここには実値を書かない）
-- Firebase 別プロジェクト作成、Firestore ルール投入、トークン交換サーバー（GAS）作成
-- GakuBoard スーパー管理に GakuCode 契約トグル（テナント契約＋学校利用）を追加。未契約はログイン不可
+デモ体験は `demo/` 配下に分離した。本体のログイン画面「デモを見る」から入った場合のみ開け、
+`demo/` への直接アクセスは案内画面で止まる。デモは localStorage 保存で、
+本番の契約データには触れない。
+
+## 本番投入手順
+1. Firebase プロジェクトを2つ用意する
+   - GakuBoard プロジェクト（既存）: Auth 共通。承認済みドメインと
+     ブラウザ用 API キーの HTTP リファラー制限へ `gakucode.gakuboard.f5.si` を追加
+     （親ドメイン登録だけではサブドメインは含まれないため、明示的に追加する）
+   - GakuCode プロジェクト（新規・別プロジェクト）: Firestore 有効化、
+     `firebase/firestore.rules` を投入、承認済みドメインと API キー制限へ同ドメイン追加
+2. Cloudflare Workers トークン交換サーバーをデプロイする（手順は `workers/README.md`）
+   - サービスアカウント2件（GakuBoard 読み取り用／GakuCode 署名用）の秘密鍵は
+     `wrangler secret` でのみ入れる
+3. GakuBoard スーパー管理に GakuCode 契約トグル（テナント契約＋学校利用）を追加し、
+   プロフィール／契約フィールドを `workers/README.md` の前提に合わせる
+   （スキーマが違う場合は Workers の環境変数でコレクション・フィールド名を変更）
+4. `js/config.js` に実設定を入れる（`js/config.example.js` 参照）
+   - `gakuboardFirebase` / `gakucodeFirebase` / `tokenExchangeUrl` の3点
+5. GakuBoard のメニュー／アプリ追加から GakuCode を開けるようにする
+   （起動トークン付き `#launch=<token>` 推奨。リファラー判定のみでも入口は通る）
+6. 動作確認: 契約校アカウントでログイン→進捗・作品が Firestore に保存されること、
+   契約 OFF の学校で「契約が必要です」になること、直接アクセスでゲート画面になること
 
 ## 画面（11）
 1 ログイン / 2 生徒ホーム / 3 コース詳細 / 4 レッスン / 5 おまけ確認問題 / 6 タイピング /
