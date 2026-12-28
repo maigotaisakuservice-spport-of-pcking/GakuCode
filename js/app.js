@@ -69,6 +69,7 @@
         '<div class="steps"><span class="step-chip">1 説明</span><span class="step-chip now">2 例を実行</span>' +
         '<span class="step-chip">3 やってみよう</span><span class="step-chip">4 チェック</span></div>' +
         guide(L.guide) +
+        (L.steps ? '<div class="card"><h3>手順</h3><ol style="margin:0;padding-left:22px;line-height:1.9">' + L.steps.map(function (st) { return "<li>" + st + "</li>"; }).join("") + "</ol></div>" : "") +
         '<div class="chips">' + L.chips.map(function (c) { return '<span class="chip">' + c + "</span>"; }).join("") + "</div>" +
         '<div class="panes"><div class="pane"><div class="pane-head"><span>' + L.file + '</span><span>コード（書き換えられます）</span></div>' +
         '<textarea class="code" id="code" spellcheck="false">' + esc(L.code) + "</textarea></div>" +
@@ -86,13 +87,16 @@
         '<p class="msg' + (done ? " ok" : "") + '" id="msg">' + (done ? "このレッスンはクリア済みです。" : "") + "</p>";
     },
     quiz: function () {
-      return head("おまけ確認問題", "章の終わりの任意クイズです。成績の中心にはしません。") +
+      var L = curLesson();
+      var q = L.quiz || { q: "確認問題", options: ["A", "B", "C"], answerIndex: 0 };
+      var letters = ["A", "B", "C", "D"];
+      return head("おまけ確認問題", (lessonCourse === "web" ? "Web" : "Python") + " レッスン" + L.num + "「" + L.title + "」の確認です。任意クイズで、成績の中心にはしません。") +
         guide("1問だけ確認しましょう。") +
-        '<div class="card"><h3>count = count + 1 は何をしていますか？</h3>' +
-        '<p><button class="btn2 quiz-opt" data-ok="0" style="width:100%;text-align:left;margin-bottom:8px">A. countを1にする</button>' +
-        '<button class="btn2 quiz-opt" data-ok="1" style="width:100%;text-align:left;margin-bottom:8px">B. countを今より1増やす</button>' +
-        '<button class="btn2 quiz-opt" data-ok="0" style="width:100%;text-align:left">C. countを表示する</button></p>' +
-        '<p class="msg" id="msg"></p></div>';
+        '<div class="card"><h3>' + q.q + "</h3><p>" +
+        q.options.map(function (o, i) {
+          return '<button class="btn2 quiz-opt" data-ok="' + (i === q.answerIndex ? "1" : "0") + '" style="width:100%;text-align:left;margin-bottom:8px">' + letters[i] + ". " + o + "</button>";
+        }).join("") +
+        '</p><p class="msg" id="msg"></p></div>';
     },
     typing: function () {
       return head("タイピング練習", "下の文字をそのまま入力してください。コードで使う記号にも慣れていきます。") +
