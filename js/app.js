@@ -434,7 +434,43 @@
       };
     });
   }
+
+  // 入口ゲート: GakuCodeはGakuBoard契約者向けサービス。
+  // GakuBoard経由（起動トークン付き）でないアクセスは入れない。
+  // 本番では起動トークンをサーバーで検証し、契約確認後にのみ
+  // GakuCodeプロジェクト用カスタムトークンを発行する（firebase/DB-DESIGN.md）。
+  function checkLaunchGate() {
+    try {
+      var params = new URLSearchParams(location.search);
+      var hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+      var launch = params.get("launch") || hash.get("launch");
+      if (launch) {
+        sessionStorage.setItem("gakucode-launch", launch);
+        history.replaceState(null, "", location.pathname);
+        return true;
+      }
+      if (sessionStorage.getItem("gakucode-launch")) return true;
+      if (document.referrer) {
+        var refHost = new URL(document.referrer).hostname;
+        if (refHost === "gakuboard.f5.si") return true;
+      }
+    } catch (e) { /* ゲート判定失敗時は閉じる */ }
+    return false;
+  }
+  function showGateBlocked() {
+    sidebar.innerHTML = "";
+    userPill.textContent = "GakuBoard契約者向け";
+    main.innerHTML =
+      '<div class="card" style="max-width:640px;margin:40px auto;text-align:center;padding:36px">' +
+      "<h1>GakuCode</h1>" +
+      '<p class="lead">GakuCodeは、GakuBoardをご契約の学校向けサービスです。</p>' +
+      "<p>ご利用は <b>GakuBoardにログインして、メニューからGakuCodeを開いて</b> ください。<br>" +
+      "このページへ直接アクセスしても、ログインや学習はできません。</p>" +
+      '<p class="actions" style="justify-content:center"><a class="btn" href="https://gakuboard.f5.si/" style="text-decoration:none">GakuBoardを開く</a></p>' +
+      "<p><small>契約・利用可否は、GakuBoardのスーパー管理で管理されています。</small></p></div>";
+  }
+
   setupKeyboardManual();
 
-  render();
+  if (checkLaunchGate()) { render(); } else { showGateBlocked(); }
 })();

@@ -6,6 +6,7 @@
 - DB: **Firebase（別プロジェクト）の Firestore**。GakuBoard のプロジェクトとは分ける
 - 契約: **契約が必要**。契約管理は **GakuBoard のスーパー管理**で行う（GakuCabinet の契約トグルと同じ考え方）
 - ログイン: Google / Microsoft。Auth は GakuBoard の Firebase Auth を流用
+- 入口: **GakuBoard契約者向け。GakuBoardを経由しないアクセスでは入れない**（2026-12-28決定）。直接アクセスはゲート画面で止める
 
 ## なぜトークン交換が要るか
 
@@ -16,7 +17,11 @@ Firestore ルールでは認証済みとして扱えない。
 
 そのため、サーバー側（GAS 等）で次を行う。
 
-1. ブラウザ: GakuBoard の Firebase Auth で Google / Microsoft ログイン、ID トークン取得
+0. GakuBoard: ログイン済みユーザー＋契約確認のうえ、短命・使い捨ての起動トークンを発行し、
+   GakuCode を `https://gakucode.gakuboard.f5.si/#launch=<token>` で開く。
+   起動トークンなしの直接アクセスはゲート画面で止め、ログイン画面自体を出さない
+   （リファラー判定だけでは偽装できるため、本番の判定は起動トークンのサーバー検証で行う）
+1. ブラウザ: 起動トークンをサーバーへ送り、検証OK後に GakuBoard の ID トークンで認証
 2. サーバー: ID トークンを検証（署名・aud・iss・exp）
 3. サーバー: GakuBoard 側でプロフィール（テナント・学校・クラス・役割）と
    **GakuCode 契約（テナント契約＋学校利用トグル）**を確認
