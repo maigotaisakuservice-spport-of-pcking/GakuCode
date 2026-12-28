@@ -462,15 +462,21 @@
   }
   function showGateBlocked() {
     sidebar.innerHTML = "";
-    userPill.textContent = "GakuBoard契約者向け";
+    userPill.style.display = "none";
     main.innerHTML =
-      '<div class="card" style="max-width:640px;margin:40px auto;text-align:center;padding:36px">' +
-      "<h1>GakuCode</h1>" +
-      '<p class="lead">GakuCodeは、GakuBoardをご契約の学校向けサービスです。</p>' +
-      "<p>ご利用は <b>GakuBoardにログインして、メニューからGakuCodeを開いて</b> ください。<br>" +
-      "このページへ直接アクセスしても、ログインや学習はできません。</p>" +
+      '<div class="card" style="max-width:680px;margin:40px auto;padding:36px">' +
+      '<p style="text-align:center"><span class="tag" style="background:#ffe9e7;color:#b42318;font-size:15px;padding:6px 14px">アクセスできません</span></p>' +
+      '<h1 style="text-align:center">このページからは入れません</h1>' +
+      '<p class="lead" style="text-align:center">GakuCodeは、GakuBoardをご契約の学校向けサービスです。</p>' +
+      '<div style="background:#f4f8f5;border-radius:14px;padding:18px 22px;line-height:1.9">' +
+      "<b>入り方</b><ol style='margin:6px 0 0;padding-left:22px'>" +
+      "<li>GakuBoardにログインする</li>" +
+      "<li>GakuBoardのメニューから「GakuCode」を開く</li>" +
+      "<li>契約が有効な学校・クラスであれば、そのまま学習を始められます</li></ol></div>" +
+      "<p>このURLを直接開いたり、ブックマークから開いたりしても、ログインや学習はできません。" +
+      "契約・利用可否は、GakuBoardのスーパー管理で管理されています。</p>" +
       '<p class="actions" style="justify-content:center"><a class="btn" href="https://gakuboard.f5.si/" style="text-decoration:none">GakuBoardを開く</a></p>' +
-      "<p><small>契約・利用可否は、GakuBoardのスーパー管理で管理されています。</small></p></div>";
+      "</div>";
   }
 
   setupKeyboardManual();
