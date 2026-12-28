@@ -70,7 +70,10 @@
         '<span class="step-chip">3 やってみよう</span><span class="step-chip">4 チェック</span></div>' +
         guide(L.guide) +
         (L.steps ? '<div class="card"><h3>手順</h3><ol style="margin:0;padding-left:22px;line-height:1.9">' + L.steps.map(function (st) { return "<li>" + st + "</li>"; }).join("") + "</ol></div>" : "") +
-        '<div class="chips">' + L.chips.map(function (c) { return '<span class="chip">' + c + "</span>"; }).join("") + "</div>" +
+        '<div class="chips">' + L.chips.map(function (c) { return '<span class="chip">' + c + "</span>"; }).join("") +
+        (L.curriculum ? '<span class="chip" style="background:#e6f0ff">学習指導要領：' + L.curriculum + "</span>" : "") + "</div>" +
+        (L.fun ? '<div class="card" style="background:#fff8e6"><h3>えらんで挑戦（指示通りだけじゃつまらないから）</h3><p>' +
+          (L.choice ? L.choice.join("<br>") + "<br><br>" : "") + L.fun + "</p></div>" : "") +
         '<div class="panes"><div class="pane"><div class="pane-head"><span>' + L.file + '</span><span>コード（書き換えられます）</span></div>' +
         '<textarea class="code" id="code" spellcheck="false">' + esc(L.code) + "</textarea></div>" +
         '<div class="pane"><div class="pane-head"><span>' + (lessonCourse === "web" ? "プレビュー" : "出力") + '</span><span>実行結果</span></div>' +
