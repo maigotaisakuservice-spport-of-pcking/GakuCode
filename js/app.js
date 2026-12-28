@@ -99,12 +99,18 @@
         '</p><p class="msg" id="msg"></p></div>';
     },
     typing: function () {
-      return head("タイピング練習", "下の文字をそのまま入力してください。コードで使う記号にも慣れていきます。") +
-        '<div class="kbd" id="typing-target">function count + 1 ;</div>' +
-        '<input class="input" id="typing-input" placeholder="ここに入力" autocomplete="off" style="margin-top:14px">' +
-        '<p class="msg" id="msg"></p>' +
-        '<div class="cards"><div class="card"><h3>速さ</h3><p>82 文字/分</p></div>' +
-        '<div class="card"><h3>正確さ</h3><p>94%</p></div></div>';
+      return head("タイピング練習", "e-typing風の普通のタイピング練習です。正確さと速さを測ります。右下の「キーボード」ボタンで指の置き方も見られます。") +
+        '<div class="card">' +
+        '<div class="typing-stats">' +
+        '<div class="stat">残り時間<b id="t-time">60</b></div>' +
+        '<div class="stat">入力文字数<b id="t-count">0</b></div>' +
+        '<div class="stat">正確さ<b id="t-acc">-%</b></div>' +
+        '<div class="stat">速さ（文字/分）<b id="t-speed">0</b></div>' +
+        "</div>" +
+        '<p class="typing-target" id="typing-target"></p>' +
+        '<input class="input" id="typing-input" placeholder="ここに入力（スタートを押すと始まります）" autocomplete="off" disabled>' +
+        '<p class="actions"><button class="btn" id="typing-start">スタート（60秒）</button></p>' +
+        '<p class="msg" id="msg"></p><div id="t-result"></div></div>';
     },
     works: function () {
       var works = [["自己紹介ページ", "Webコース 章2"], ["おみくじ", "Webコース 章4・作成中"],
@@ -252,13 +258,76 @@
         setMsg(b.dataset.ok === "1" ? "正解です。" : "惜しい。もう一度考えてみましょう。", b.dataset.ok === "1");
       };
     });
-    var ti = document.getElementById("typing-input");
-    if (ti) {
-      ti.oninput = function () {
-        var target = document.getElementById("typing-target").textContent;
-        if (ti.value === target) setMsg("入力できました。正確さ 100%", true);
-        else if (target.indexOf(ti.value) === 0) setMsg("その調子です。", false);
-        else setMsg("文字が違います。ゆっくり正確に。", false);
+    var tStart = document.getElementById("typing-start");
+    if (tStart) {
+      var PHRASES = [
+        "the quick brown fox jumps over the lazy dog",
+        "practice makes perfect every single day",
+        "print hello world and run the program",
+        "function start game and count the score",
+        "learning to type fast is very useful",
+        "open the file and save your work today",
+        "web pages are made with html and css",
+        "python is a friendly programming language",
+        "check the answer and try one more time",
+        "good typing helps you write code faster"
+      ];
+      var tState = null;
+      function tRender() {
+        var el = document.getElementById("typing-target");
+        var phrase = tState.phrase, typed = tState.typed;
+        el.innerHTML = phrase.split("").map(function (ch, i) {
+          var cls = i < typed.length ? (typed[i] === ch ? "ok" : "ng") : (i === typed.length ? "cur" : "");
+          return '<span class="' + cls + '">' + (ch === " " ? "&nbsp;" : ch) + "</span>";
+        }).join("");
+        var total = tState.correct + tState.miss;
+        document.getElementById("t-count").textContent = total;
+        document.getElementById("t-acc").textContent = total ? Math.round(tState.correct / total * 100) + "%" : "-%";
+        var elapsed = (Date.now() - tState.startAt) / 60000;
+        document.getElementById("t-speed").textContent = elapsed > 0 ? Math.round(total / elapsed) : 0;
+      }
+      function tFinish() {
+        clearInterval(tState.timer);
+        var input = document.getElementById("typing-input");
+        input.disabled = true;
+        var total = tState.correct + tState.miss;
+        var acc = total ? Math.round(tState.correct / total * 100) : 0;
+        var speed = total; // 60秒なので文字数=文字/分
+        var score = Math.round(speed * acc / 100);
+        var rank = score >= 220 ? "S" : score >= 170 ? "A" : score >= 120 ? "B" : score >= 80 ? "C" : score >= 45 ? "D" : "E";
+        document.getElementById("t-result").innerHTML =
+          '<p class="rank">ランク ' + rank + "</p><p>入力 " + total + "文字／正確さ " + acc + "%／速さ " + speed + "文字/分</p>";
+        setMsg("おつかれさまでした。もう一度挑戦できます。", true);
+        tStart.disabled = false;
+      }
+      tStart.onclick = function () {
+        var input = document.getElementById("typing-input");
+        tState = { phrase: PHRASES[Math.floor(Math.random() * PHRASES.length)], typed: "", correct: 0, miss: 0, startAt: Date.now(), remain: 60, timer: null };
+        input.disabled = false; input.value = ""; input.focus();
+        tStart.disabled = true;
+        document.getElementById("t-result").innerHTML = "";
+        document.getElementById("t-time").textContent = 60;
+        tRender();
+        tState.timer = setInterval(function () {
+          tState.remain -= 1;
+          document.getElementById("t-time").textContent = Math.max(0, tState.remain);
+          tRender();
+          if (tState.remain <= 0) tFinish();
+        }, 1000);
+      };
+      document.getElementById("typing-input").oninput = function (e) {
+        if (!tState) return;
+        var v = e.target.value;
+        if (v.length > tState.typed.length) {
+          var ch = v[v.length - 1];
+          if (ch === tState.phrase[tState.typed.length]) tState.correct += 1; else tState.miss += 1;
+        }
+        tState.typed = v;
+        if (v === tState.phrase) {
+          tState.phrase = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+          tState.typed = ""; e.target.value = "";
+        }
+        tRender();
       };
     }
     var assign = document.getElementById("assign-btn");
@@ -271,5 +340,101 @@
     bind();
     window.scrollTo(0, 0);
   }
+
+  // キーボードマニュアル（右下ボタンで開く。Windows / iPad 両対応）
+  function keyHtml(label, sub, cls) {
+    return '<div class="key ' + (cls || "") + '">' + label + (sub ? "<small>" + sub + "</small>" : "") + "</div>";
+  }
+  function kbBoard(kind) {
+    // 指の色: f1左小指 f2左薬指 f3左中指 f4左人差し指 f5右人差し指 f6右中指 f7右薬指 f8右小指
+    var rows = [
+      [["1","f1"],["2","f2"],["3","f3"],["4","f4"],["5","f4"],["6","f5"],["7","f5"],["8","f6"],["9","f7"],["0","f8"],["-","f8"],["=","f8"]],
+      [["Q","f1"],["W","f2"],["E","f3"],["R","f4"],["T","f4"],["Y","f5"],["U","f5"],["I","f6"],["O","f7"],["P","f8"]],
+      [["A","f1"],["S","f2"],["D","f3"],["F","f4"],["G","f4"],["H","f5"],["J","f5"],["K","f6"],["L","f7"],[";","f8"]],
+      [["Z","f1"],["X","f2"],["C","f3"],["V","f4"],["B","f4"],["N","f5"],["M","f5"],[",","f6"],[".","f7"],["/","f8"]]
+    ];
+    var html = '<div class="kb-board">';
+    if (kind === "windows") {
+      html += '<div class="kb-row">' + keyHtml("Esc","","") + keyHtml("半角/全角","漢字切替","wide") +
+        ["F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12"].map(function (f) { return keyHtml(f,"",""); }).join("") + "</div>";
+    }
+    rows.forEach(function (row, ri) {
+      html += '<div class="kb-row">';
+      if (kind === "windows" && ri === 2) html += keyHtml("Caps","英数","wide");
+      if (kind === "ipad" && ri === 2) html += keyHtml("⇧","シフト","wide");
+      html += row.map(function (k) { return keyHtml(k[0], (k[0] === "F" || k[0] === "J") ? "突起" : "", k[1]); }).join("");
+      if (kind === "windows" && ri === 1) html += keyHtml("Enter","決定","wide");
+      if (kind === "ipad" && ri === 1) html += keyHtml("⌫","消す","wide");
+      html += "</div>";
+    });
+    html += '<div class="kb-row">' +
+      (kind === "windows"
+        ? keyHtml("Ctrl","","wide") + keyHtml("Win","","") + keyHtml("Alt","","") + keyHtml("無変換","","wide") +
+          keyHtml("スペース","変換・空白","space") + keyHtml("変換","","wide") + keyHtml("かな","","") + keyHtml("←↑↓→","矢印","wide")
+        : keyHtml("123","数字・記号","wide") + keyHtml("🌐","キーボード切替","") + keyHtml("スペース","変換・空白","space") +
+          keyHtml("return","決定・改行","wide") + keyHtml("⌨","キーボードを閉じる","")) +
+      "</div></div>";
+    return html;
+  }
+  function kbManual(kind) {
+    var common =
+      '<div class="kb-legend">' +
+      '<span style="background:#ffe3e0">小指</span><span style="background:#ffefd6">薬指</span>' +
+      '<span style="background:#fff7cc">中指</span><span style="background:#e2f4d9">左・人差し指</span>' +
+      '<span style="background:#d9f0ff">右・人差し指</span><span style="background:#e6e0ff">中指</span>' +
+      '<span style="background:#ffe0f2">薬指</span><span style="background:#e8e8e8">小指</span></div>' +
+      "<p><b>ホームポジション</b>：左手の人差し指を <b>F</b>、右手の人差し指を <b>J</b> に置きます（FとJには小さな突起があります）。" +
+      "他の指は A S D ／ K L ; に自然に置き、打ったらホームポジションに戻ります。画面を見て、手元は見ないのが目標です。</p>";
+    if (kind === "windows") {
+      return kbBoard("windows") + common +
+        "<h3>Windowsキーボードの使い方</h3><ul style='line-height:1.9'>" +
+        "<li><b>半角/全角</b>：日本語入力と英字入力の切替</li>" +
+        "<li><b>スペース</b>：変換候補を出す／空白を入れる。変換中は <b>Enter</b> で確定</li>" +
+        "<li><b>Ctrl + C / V / X</b>：コピー／貼り付け／切り取り</li>" +
+        "<li><b>Ctrl + Z</b>：元に戻す　<b>Ctrl + S</b>：保存</li>" +
+        "<li><b>Shift + 文字</b>：大文字や記号（! ? 等）</li>" +
+        "<li><b>Tab</b>：次の入力欄へ移動／字下げ</li></ul>";
+    }
+    return kbBoard("ipad") + common +
+      "<h3>iPadキーボードの使い方</h3><ul style='line-height:1.9'>" +
+      "<li><b>🌐（地球儀）</b>：日本語／英語などキーボードの切替。長押しで一覧から選べます</li>" +
+      "<li><b>123</b>：数字・記号キーボードへ切替。ABCで文字に戻ります</li>" +
+      "<li><b>⇧（シフト）</b>：大文字。2回タップで大文字固定（Caps Lock）</li>" +
+      "<li><b>スペース</b>：変換候補を出す／空白を入れる。候補は画面上部から選べます</li>" +
+      "<li><b>return</b>：決定・改行　<b>⌫</b>：1文字消す（長押しで連続削除）</li>" +
+      "<li><b>キーを長押し</b>：似た記号やアクセント付き文字が選べます</li>" +
+      "<li>外付けキーボードを接続した場合は、Windows版の指の置き方と同じで大丈夫です</li></ul>";
+  }
+  function setupKeyboardManual() {
+    var fab = document.createElement("button");
+    fab.className = "kb-fab";
+    fab.textContent = "⌨ キーボード";
+    fab.title = "キーボードマニュアルを開く";
+    var overlay = document.createElement("div");
+    overlay.className = "kb-overlay";
+    overlay.innerHTML =
+      '<div class="kb-modal"><div style="display:flex;justify-content:space-between;align-items:center">' +
+      "<h2 style='margin:0'>キーボードマニュアル</h2>" +
+      '<button class="btn2" id="kb-close">閉じる</button></div>' +
+      '<div class="kb-tabs"><button class="kb-tab on" data-kb="windows">Windows</button>' +
+      '<button class="kb-tab" data-kb="ipad">iPad</button></div>' +
+      '<div id="kb-body"></div></div>';
+    document.body.appendChild(fab);
+    document.body.appendChild(overlay);
+    var body = overlay.querySelector("#kb-body");
+    body.innerHTML = kbManual("windows");
+    fab.onclick = function () { overlay.classList.add("open"); };
+    overlay.querySelector("#kb-close").onclick = function () { overlay.classList.remove("open"); };
+    overlay.onclick = function (e) { if (e.target === overlay) overlay.classList.remove("open"); };
+    overlay.querySelectorAll(".kb-tab").forEach(function (t) {
+      t.onclick = function () {
+        overlay.querySelectorAll(".kb-tab").forEach(function (x) { x.classList.remove("on"); });
+        t.classList.add("on");
+        body.innerHTML = kbManual(t.dataset.kb);
+      };
+    });
+  }
+  setupKeyboardManual();
+
   render();
 })();
