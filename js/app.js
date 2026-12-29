@@ -11,7 +11,7 @@
   var NAV = [
     ["共通", [["login", "ログイン"]]],
     ["生徒", [["home", "ホーム"], ["course", "コース詳細"], ["lesson", "レッスン"],
-      ["quiz", "おまけ確認問題"], ["typing", "タイピング"], ["works", "マイ作品"]]],
+      ["quiz", "確認問題"], ["typing", "タイピング"], ["works", "マイ作品"]]],
     ["先生", [["teacher", "クラス進捗"], ["assign", "課題配信"], ["detail", "生徒詳細"]]],
     ["管理", [["admin", "学校管理"]]]
   ];
@@ -71,7 +71,7 @@
         });
         return html;
       }
-      return head("コース詳細", "スモールステップで少しずつ進みます。各章の終わりにおまけ確認問題と復習があります。") +
+      return head("コース詳細", "スモールステップで少しずつ進みます。各章の終わりに確認問題と復習があります。") +
         list("web", "Webコース HTML/CSS/JavaScript") + list("py", "Pythonコース");
     },
     lesson: function () {
@@ -106,7 +106,7 @@
       var L = curLesson();
       var q = L.quiz || { q: "確認問題", options: ["A", "B", "C"], answerIndex: 0 };
       var letters = ["A", "B", "C", "D"];
-      return head("おまけ確認問題", (lessonCourse === "web" ? "Web" : "Python") + " レッスン" + L.num + "「" + L.title + "」の確認です。任意クイズで、成績の中心にはしません。") +
+      return head("確認問題", (lessonCourse === "web" ? "Web" : "Python") + " レッスン" + L.num + "「" + L.title + "」の確認です。任意クイズで、成績の中心にはしません。") +
         guide("1問だけ確認しましょう。") +
         '<div class="card"><h3>' + q.q + "</h3><p>" +
         q.options.map(function (o, i) {
