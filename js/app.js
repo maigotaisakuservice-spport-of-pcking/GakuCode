@@ -11,7 +11,7 @@
   var lessonChoice = {};
 
   var NAV = [
-    ["共通", [["login", "ログイン"]]],
+    ["共通", [["login", "はじめに"]]],
     ["生徒", [["home", "ホーム"], ["course", "コース詳細"], ["lesson", "レッスン"],
       ["quiz", "確認問題"], ["typing", "タイピング"], ["works", "マイ作品"]]],
     ["先生", [["teacher", "クラス進捗"], ["assign", "課題配信"], ["detail", "生徒詳細"]]],
@@ -41,18 +41,11 @@
   function doneCount(course) { return LESSONS[course].filter(function (l) { return window.GakuCodeDB.isDone(l.id); }).length; }
   var SCREENS = {
     login: function () {
-      return head("ログイン", "GakuBoard と同じアカウントで入れます。") +
+      return head("GakuBoardから開いてください", "GakuCodeは、GakuBoardのメニューから開くとそのまま学習を始められます。") +
         '<div class="card" style="max-width:460px">' +
-        '<label style="display:block;margin-bottom:10px">メールアドレス' +
-        '<input class="input" id="login-email" type="email" autocomplete="username" style="margin-top:6px"></label>' +
-        '<label style="display:block;margin-bottom:10px">パスワード' +
-        '<input class="input" id="login-password" type="password" autocomplete="current-password" style="margin-top:6px"></label>' +
-        '<button class="btn" id="login-email-btn" style="width:100%;margin-bottom:10px">メールでログイン</button>' +
-        '<button class="btn2" id="login-google" style="width:100%;margin-bottom:10px">Googleでログイン</button>' +
-        '<button class="btn2" id="login-ms" style="width:100%">Microsoftでログイン</button>' +
-        '<p class="note" id="login-msg">' +
-        (window.GakuCodeAuth.configured ? "契約が有効な学校のアカウントでログインしてください。" : "現在は設定未投入のため、押すとデモログインになります。") +
-        "</p>" +
+        '<p style="line-height:1.9">GakuBoardにログインして、メニューの「GakuCode」を開いてください。' +
+        '契約が有効な学校・クラスであれば、追加のログインは必要ありません。</p>' +
+        '<p class="actions"><a class="btn" href="https://gakuboard.f5.si/" style="text-decoration:none;width:100%;text-align:center">GakuBoardを開く</a></p>' +
         (window.GakuCodeAuth.demoForced ? "" :
           '<hr style="border:0;border-top:1px solid #dde7e0;margin:16px 0">' +
           '<button class="btn2" id="open-demo" style="width:100%">デモを見る</button>' +
@@ -664,42 +657,6 @@
         current = b.dataset.go; render();
       };
     });
-    function doLogin(promise) {
-      var m = document.getElementById("login-msg");
-      if (m) m.textContent = "ログイン中…";
-      promise.then(function (r) {
-        return window.GakuCodeDB.loadProgress().then(function () { return r; });
-      }).then(function (r) {
-        setPill(r.demo ? "状態：デモモード" : "状態：ログイン中" + ((r.displayName || r.email) ? "（" + (r.displayName || r.email) + "）" : ""), r.demo ? "is-demo" : "is-login");
-        current = "home"; render();
-      }).catch(function (err) {
-        var m2 = document.getElementById("login-msg");
-        if (!m2) return;
-        m2.textContent = err && err.code === "no-contract"
-          ? "契約が必要です。GakuCode の契約が有効な学校のアカウントでログインしてください。契約状況は学校管理者・GakuBoard スーパー管理で確認できます。"
-          : "ログインに失敗しました。入力内容を確認して、もう一度お試しください。";
-      });
-    }
-    ["google", "ms"].forEach(function (kind) {
-      var btn = document.getElementById("login-" + kind);
-      if (!btn) return;
-      btn.onclick = function () {
-        doLogin(window.GakuCodeAuth.signIn(kind === "ms" ? "microsoft" : "google"));
-      };
-    });
-    var emailBtn = document.getElementById("login-email-btn");
-    if (emailBtn) {
-      emailBtn.onclick = function () {
-        var email = document.getElementById("login-email").value.trim();
-        var password = document.getElementById("login-password").value;
-        if (!email || !password) {
-          var m = document.getElementById("login-msg");
-          if (m) m.textContent = "メールアドレスとパスワードを入力してください。";
-          return;
-        }
-        doLogin(window.GakuCodeAuth.signIn("email", email, password));
-      };
-    }
     var openDemo = document.getElementById("open-demo");
     if (openDemo) {
       openDemo.onclick = function () {
@@ -1083,7 +1040,7 @@
       '<p style="text-align:center"><span class="tag" style="background:#ffe9e7;color:#b42318;font-size:15px;padding:6px 14px">アクセスできません</span></p>' +
       '<h1 style="text-align:center">デモへは本体から入ってください</h1>' +
       '<p class="lead" style="text-align:center">このURLへ直接アクセスしても、デモは開けません。</p>' +
-      "<p>GakuCode 本体のログイン画面にある「デモを見る」から入ると、全画面とレッスンを体験できます。" +
+      "<p>GakuCode 本体トップの「デモを見る」から入ると、全画面とレッスンを体験できます。" +
       "ご契約校の方は、GakuBoard のメニューから GakuCode を開いてください。</p>" +
       '<p class="actions" style="justify-content:center"><a class="btn" href="../" style="text-decoration:none">GakuCode 本体トップへ</a></p>' +
       "</div>";
@@ -1100,7 +1057,7 @@
       showDemoGateBlocked();
     }
   } else if (checkLaunchGate()) {
-    setPill(window.GakuCodeAuth.configured ? "状態：ログイン前" : "状態：設定未投入", "is-before");
+    setPill(window.GakuCodeAuth.configured ? "状態：未ログイン" : "状態：設定未投入", "is-before");
 
     window.GakuCodeAuth.restore().then(function (sess) {
       if (sess) {
