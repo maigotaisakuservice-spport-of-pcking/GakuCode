@@ -60,7 +60,7 @@ export default {
         role: profile.role || "student",
         gakucodeContract: true,
         email: claims.email || profile.email || "",
-        name: profile.displayName || claims.name || ""
+        name: (profile.displayName && !profile.displayName.startsWith("enc:")) ? profile.displayName : (claims.name || "")
       };
       const customToken = await mintCustomToken(env, uid, customClaims);
       return json({ ok: true, customToken, claims: customClaims }, 200, origin);

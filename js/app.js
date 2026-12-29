@@ -1061,7 +1061,7 @@
 
     window.GakuCodeAuth.restore().then(function (sess) {
       if (sess) {
-        setPill("状態：ログイン中" + ((sess.displayName || sess.email) ? "（" + (sess.displayName || sess.email) + "）" : ""), "is-login");
+        setPill("状態：ログイン中" + (((sess.displayName && sess.displayName.indexOf("enc:")!==0 ? sess.displayName : "") || sess.email) ? "（" + ((sess.displayName && sess.displayName.indexOf("enc:")!==0 ? sess.displayName : "") || sess.email) + "）" : ""), "is-login");
         return window.GakuCodeDB.loadProgress();
       }
     }).catch(function () {}).then(function () { render(); });
