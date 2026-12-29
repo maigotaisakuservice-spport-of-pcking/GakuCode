@@ -12,5 +12,5 @@ window.GAKUCODE_CONFIG = {
     "projectId": "gakucode-4a016",
     "appId": "1:572808153079:web:4d44e47c86dcbba19090f2"
   },
-  "tokenExchangeUrl": ""
+  "tokenExchangeUrl": "https://gakucode-token-exchange.gakuboard.workers.dev"
 };

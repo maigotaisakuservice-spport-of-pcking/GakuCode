@@ -6,7 +6,8 @@ compatibility_date = "2026-01-01"
 
 # 非秘密の設定のみここに置く。プロジェクトID等は実際の値に置き換える。
 [vars]
-GAKUBOARD_PROJECT_ID = ""
+GAKUBOARD_PROJECT_ID = "gakuboard"
+GAKUCODE_PROJECT_ID = "gakucode-4a016"
 # GakuBoard 側スキーマが既定と違う場合のみ以下を設定する
 # PROFILE_COLLECTION = "users"
 # TENANT_COLLECTION = "tenants"
