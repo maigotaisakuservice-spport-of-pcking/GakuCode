@@ -236,7 +236,7 @@
       return [NAV[0], student,
         ["先生・管理（デモ）", NAV[2][1].concat(NAV[3][1])]];
     }
-    if (!sess) return [NAV[0], student]; // ログイン前は生徒向け表示のみ
+    if (!sess) return [NAV[0]]; // ログイン前はログイン画面のみ
     if (role === "teacher") return [NAV[0], student, NAV[2]];
     if (role === "school_admin" || role === "admin" || role === "super_admin") return NAV;
     return [NAV[0], student]; // 生徒など
@@ -245,7 +245,7 @@
     var groups = navGroups();
     var visible = {};
     groups.forEach(function (g) { g[1].forEach(function (item) { visible[item[0]] = true; }); });
-    if (!visible[current]) current = "home";
+    if (!visible[current]) current = visible.login && !window.GakuCodeAuth.getSession() && !window.GakuCodeAuth.demoForced ? "login" : "home";
     sidebar.innerHTML = groups.map(function (g) {
       return '<div class="nav-group">' + g[0] + "</div>" + g[1].map(function (item) {
         return '<button class="nav-btn' + (current === item[0] ? " on" : "") + '" data-screen="' + item[0] + '">' + item[1] + "</button>";
