@@ -1,4 +1,3 @@
-// 利用可否の判定はサーバー側で行う。クライアントの表示制御は補助にすぎない。
 (function () {
   var cfg = window.GAKUCODE_CONFIG || {};
   var demoForced = !!window.GAKUCODE_DEMO;
@@ -51,10 +50,12 @@
   }
 
   function exchangeToken(idToken) {
+    var body = { launchToken: launchToken() };
+    if (idToken) body.idToken = idToken;
     return fetch(cfg.tokenExchangeUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken: idToken, launchToken: launchToken() })
+      body: JSON.stringify(body)
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.status === 403 || data.error === "no-contract") {
@@ -81,22 +82,33 @@
     return session;
   }
 
-  function signIn(provider) {
+  function exchangeAndSignIn(fb, idToken) {
+    return exchangeToken(idToken).then(function (data) {
+      return fb.codeAuth.signInWithCustomToken(data.customToken).then(function (codeCred) {
+        return sessionFromCodeUser(codeCred.user, data.claims);
+      });
+    });
+  }
+
+  function signIn(provider, email, password) {
     if (!configured) {
       session = { demo: true, uid: "demo-user", email: "", claims: { role: "student" } };
       return Promise.resolve(session);
     }
     return initFirebase().then(function (fb) {
+      if (provider === "email") {
+        return fb.boardAuth.signInWithEmailAndPassword(email, password).then(function (cred) {
+          return cred.user.getIdToken().then(function (idToken) {
+            return exchangeAndSignIn(fb, idToken);
+          });
+        });
+      }
       var p = provider === "microsoft"
         ? new firebase.auth.OAuthProvider("microsoft.com")
         : new firebase.auth.GoogleAuthProvider();
       return fb.boardAuth.signInWithPopup(p).then(function (cred) {
         return cred.user.getIdToken().then(function (idToken) {
-          return exchangeToken(idToken).then(function (data) {
-            return fb.codeAuth.signInWithCustomToken(data.customToken).then(function (codeCred) {
-              return sessionFromCodeUser(codeCred.user, data.claims);
-            });
-          });
+          return exchangeAndSignIn(fb, idToken);
         });
       });
     });
@@ -114,12 +126,16 @@
             resolve(sessionFromCodeUser(user, r.claims));
           }).catch(function () { resolve(null); });
         });
+      }).then(function (sess) {
+        if (sess || !launchToken()) return sess;
+        return exchangeAndSignIn(fb, "").catch(function () { return null; });
       });
     }).catch(function () { return null; });
   }
 
   function signOut() {
     session = null;
+    try { sessionStorage.removeItem("gakucode-launch"); } catch (e) {}
     if (!configured) return Promise.resolve();
     return initFirebase().then(function (fb) {
       return Promise.all([

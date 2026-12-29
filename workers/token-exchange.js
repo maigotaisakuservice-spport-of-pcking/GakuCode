@@ -1,5 +1,4 @@
-// 認証情報と利用可否を検証し、問題がなければトークンを発行する。
-// 秘密情報はコードや設定ファイルに書かない。
+// 契約と所属を確認できない場合は発行しない。
 const ALLOWED_ORIGIN = "https://gakucode.gakuboard.f5.si";
 const JWKS_URL =
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -24,16 +23,25 @@ export default {
     }
     try {
       const body = await request.json().catch(() => ({}));
-      if (!body.idToken) {
-        return json({ ok: false, error: "no-id-token", message: "IDトークンがありません。" }, 400, origin);
+      if (!body.idToken && !body.launchToken) {
+        return json({ ok: false, error: "no-token", message: "認証情報がありません。" }, 400, origin);
       }
       const boardProjectId = requireEnv(env, "GAKUBOARD_PROJECT_ID");
 
-      const claims = await verifyIdToken(body.idToken, boardProjectId);
-      const uid = claims.sub;
-
-      if (env.LAUNCH_SECRET) {
-        await verifyLaunchToken(body.launchToken || "", env.LAUNCH_SECRET, uid);
+      let claims = {};
+      let uid = "";
+      if (body.idToken) {
+        claims = await verifyIdToken(body.idToken, boardProjectId);
+        uid = claims.sub;
+        if (env.LAUNCH_SECRET) {
+          await verifyLaunchToken(body.launchToken || "", env.LAUNCH_SECRET, uid);
+        }
+      } else {
+        if (!env.LAUNCH_SECRET) {
+          return json({ ok: false, error: "invalid-launch", message: "起動トークンでは入れません。ログインしてください。" }, 403, origin);
+        }
+        const payload = await verifyLaunchToken(body.launchToken || "", env.LAUNCH_SECRET, "");
+        uid = payload.uid;
       }
 
       const accessToken = await getServiceAccountToken(env);
@@ -51,7 +59,7 @@ export default {
         classIds: profile.classIds || [],
         role: profile.role || "student",
         gakucodeContract: true,
-        email: claims.email || "",
+        email: claims.email || profile.email || "",
         name: profile.displayName || claims.name || ""
       };
       const customToken = await mintCustomToken(env, uid, customClaims);
@@ -139,11 +147,15 @@ async function verifyLaunchToken(token, secret, uid) {
     "HMAC", key, base64UrlDecodeBytes(parts[1]), new TextEncoder().encode(parts[0])
   );
   if (!valid) throw codedError("invalid-launch", "起動トークンが無効です。");
-  const payload = JSON.parse(base64UrlDecodeText(parts[0]));
-  if (payload.uid !== uid) throw codedError("invalid-launch", "起動トークンのユーザーが一致しません。");
+  let payload;
+  try { payload = JSON.parse(base64UrlDecodeText(parts[0])); }
+  catch (e) { throw codedError("invalid-launch", "起動トークンが無効です。"); }
+  if (!payload.uid) throw codedError("invalid-launch", "起動トークンが無効です。");
+  if (uid && payload.uid !== uid) throw codedError("invalid-launch", "起動トークンのユーザーが一致しません。");
   if (Number(payload.exp) * 1000 < Date.now()) {
     throw codedError("invalid-launch", "起動トークンの有効期限が切れています。GakuBoard から開き直してください。");
   }
+  return payload;
 }
 
 async function readProfile(env, accessToken, projectId, uid) {
@@ -156,7 +168,8 @@ async function readProfile(env, accessToken, projectId, uid) {
     schoolId: fieldString(f, env.FIELD_SCHOOL_ID || "schoolId"),
     classIds: fieldStringArray(f, env.FIELD_CLASS_IDS || "classIds"),
     role: fieldString(f, env.FIELD_ROLE || "role") || "student",
-    displayName: fieldString(f, env.FIELD_DISPLAY_NAME || "displayName")
+    displayName: fieldString(f, env.FIELD_DISPLAY_NAME || "displayName"),
+    email: fieldString(f, env.FIELD_EMAIL || "email")
   };
 }
 

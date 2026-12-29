@@ -41,9 +41,14 @@
   function doneCount(course) { return LESSONS[course].filter(function (l) { return window.GakuCodeDB.isDone(l.id); }).length; }
   var SCREENS = {
     login: function () {
-      return head("ログイン", "GakuBoard と同じアカウントで入れます。Google または Microsoft でログインしてください。") +
+      return head("ログイン", "GakuBoard と同じアカウントで入れます。") +
         '<div class="card" style="max-width:460px">' +
-        '<button class="btn" id="login-google" style="width:100%;margin-bottom:10px">Googleでログイン</button>' +
+        '<label style="display:block;margin-bottom:10px">メールアドレス' +
+        '<input class="input" id="login-email" type="email" autocomplete="username" style="margin-top:6px"></label>' +
+        '<label style="display:block;margin-bottom:10px">パスワード' +
+        '<input class="input" id="login-password" type="password" autocomplete="current-password" style="margin-top:6px"></label>' +
+        '<button class="btn" id="login-email-btn" style="width:100%;margin-bottom:10px">メールでログイン</button>' +
+        '<button class="btn2" id="login-google" style="width:100%;margin-bottom:10px">Googleでログイン</button>' +
         '<button class="btn2" id="login-ms" style="width:100%">Microsoftでログイン</button>' +
         '<p class="note" id="login-msg">' +
         (window.GakuCodeAuth.configured ? "契約が有効な学校のアカウントでログインしてください。" : "現在は設定未投入のため、押すとデモログインになります。") +
@@ -659,27 +664,42 @@
         current = b.dataset.go; render();
       };
     });
+    function doLogin(promise) {
+      var m = document.getElementById("login-msg");
+      if (m) m.textContent = "ログイン中…";
+      promise.then(function (r) {
+        return window.GakuCodeDB.loadProgress().then(function () { return r; });
+      }).then(function (r) {
+        setPill(r.demo ? "状態：デモモード" : "状態：ログイン中" + ((r.displayName || r.email) ? "（" + (r.displayName || r.email) + "）" : ""), r.demo ? "is-demo" : "is-login");
+        current = "home"; render();
+      }).catch(function (err) {
+        var m2 = document.getElementById("login-msg");
+        if (!m2) return;
+        m2.textContent = err && err.code === "no-contract"
+          ? "契約が必要です。GakuCode の契約が有効な学校のアカウントでログインしてください。契約状況は学校管理者・GakuBoard スーパー管理で確認できます。"
+          : "ログインに失敗しました。入力内容を確認して、もう一度お試しください。";
+      });
+    }
     ["google", "ms"].forEach(function (kind) {
       var btn = document.getElementById("login-" + kind);
       if (!btn) return;
       btn.onclick = function () {
-        var provider = kind === "ms" ? "microsoft" : "google";
-        var m = document.getElementById("login-msg");
-        if (m) m.textContent = "ログイン中…";
-        window.GakuCodeAuth.signIn(provider).then(function (r) {
-          return window.GakuCodeDB.loadProgress().then(function () { return r; });
-        }).then(function (r) {
-          setPill(r.demo ? "状態：デモモード" : "状態：ログイン中" + ((r.displayName || r.email) ? "（" + (r.displayName || r.email) + "）" : ""), r.demo ? "is-demo" : "is-login");
-          current = "home"; render();
-        }).catch(function (err) {
-          var m2 = document.getElementById("login-msg");
-          if (!m2) return;
-          m2.textContent = err && err.code === "no-contract"
-            ? "契約が必要です。GakuCode の契約が有効な学校のアカウントでログインしてください。契約状況は学校管理者・GakuBoard スーパー管理で確認できます。"
-            : "ログインに失敗しました。もう一度お試しください。";
-        });
+        doLogin(window.GakuCodeAuth.signIn(kind === "ms" ? "microsoft" : "google"));
       };
     });
+    var emailBtn = document.getElementById("login-email-btn");
+    if (emailBtn) {
+      emailBtn.onclick = function () {
+        var email = document.getElementById("login-email").value.trim();
+        var password = document.getElementById("login-password").value;
+        if (!email || !password) {
+          var m = document.getElementById("login-msg");
+          if (m) m.textContent = "メールアドレスとパスワードを入力してください。";
+          return;
+        }
+        doLogin(window.GakuCodeAuth.signIn("email", email, password));
+      };
+    }
     var openDemo = document.getElementById("open-demo");
     if (openDemo) {
       openDemo.onclick = function () {
@@ -1008,7 +1028,6 @@
     });
   }
 
-  // 入口の表示制御。実際の利用可否はサーバー側で判定する。
   function checkLaunchGate() {
     try {
       var params = new URLSearchParams(location.search);
