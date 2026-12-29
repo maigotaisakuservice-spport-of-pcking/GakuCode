@@ -1,25 +1,11 @@
-// GakuCode トークン交換サーバー（Cloudflare Workers）
-//
-// 役割:
-// 1. GakuBoard Firebase Auth の ID トークンを検証する
-//    （Google 公開鍵 JWKS で RS256 署名検証＋ aud / iss / exp 確認、WebCrypto 使用）
-// 2. 起動トークン（LAUNCH_SECRET 設定時）を HMAC-SHA256 で検証する
-// 3. GakuBoard Firestore でプロフィールと GakuCode 契約
-//    （テナント契約＋学校利用トグル）を確認する
-//    （Firestore REST API＋サービスアカウント OAuth）
-// 4. 契約が有効な場合だけ、GakuCode プロジェクト用カスタムトークンを
-//    サービスアカウント秘密鍵で RS256 署名して発行する
-//    クレーム: tenantId / schoolId / classIds / role / gakucodeContract
-//
-// 秘密情報は wrangler secret で入れる。実値はコード・設定ファイルに書かない。
-// CORS は https://gakucode.gakuboard.f5.si のみに制限する。
-
+// 認証情報と利用可否を検証し、問題がなければトークンを発行する。
+// 秘密情報はコードや設定ファイルに書かない。
 const ALLOWED_ORIGIN = "https://gakucode.gakuboard.f5.si";
 const JWKS_URL =
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
-let jwksCache = null; // { keys, fetchedAt }
-let saTokenCache = null; // { token, expiresAt }
+let jwksCache = null;
+let saTokenCache = null;
 
 export default {
   async fetch(request, env) {
@@ -43,16 +29,13 @@ export default {
       }
       const boardProjectId = requireEnv(env, "GAKUBOARD_PROJECT_ID");
 
-      // 1. ID トークン検証
       const claims = await verifyIdToken(body.idToken, boardProjectId);
       const uid = claims.sub;
 
-      // 2. 起動トークン検証（設定時のみ必須）
       if (env.LAUNCH_SECRET) {
         await verifyLaunchToken(body.launchToken || "", env.LAUNCH_SECRET, uid);
       }
 
-      // 3. プロフィール＋契約確認
       const accessToken = await getServiceAccountToken(env);
       const profile = await readProfile(env, accessToken, boardProjectId, uid);
       if (!profile) {
@@ -62,7 +45,6 @@ export default {
         return json({ ok: false, error: "no-contract", message: "GakuCode の契約が有効ではありません。" }, 403, origin);
       }
 
-      // 4. カスタムトークン発行
       const customClaims = {
         tenantId: profile.tenantId || "",
         schoolId: profile.schoolId || "",
@@ -102,7 +84,6 @@ function json(obj, status, origin) {
   });
 }
 
-// ---- ID トークン検証（RS256 / JWKS） ----------------------------------------
 async function verifyIdToken(idToken, projectId) {
   const parts = String(idToken).split(".");
   if (parts.length !== 3) throw codedError("invalid-token", "IDトークンの形式が不正です。");
@@ -141,14 +122,12 @@ async function getJwk(kid) {
   }
   const jwk = jwksCache.keys.find((k) => k.kid === kid);
   if (!jwk) {
-    jwksCache = null; // 鍵ローテーション直後の可能性。再取得は次回に任せる
+    jwksCache = null;
     throw codedError("invalid-token", "IDトークンの鍵が見つかりません。");
   }
   return jwk;
 }
 
-// ---- 起動トークン検証 --------------------------------------------------------
-// 形式: base64url(JSON{uid, exp}) + "." + base64url(HMAC-SHA256(payload, LAUNCH_SECRET))
 async function verifyLaunchToken(token, secret, uid) {
   const parts = String(token).split(".");
   if (parts.length !== 2) throw codedError("invalid-launch", "起動トークンがありません。GakuBoard から開いてください。");
@@ -167,7 +146,6 @@ async function verifyLaunchToken(token, secret, uid) {
   }
 }
 
-// ---- GakuBoard Firestore 読み取り ---------------------------------------------
 async function readProfile(env, accessToken, projectId, uid) {
   const collection = env.PROFILE_COLLECTION || "users";
   const doc = await firestoreGet(accessToken, projectId, collection + "/" + uid);
@@ -222,7 +200,6 @@ function fieldStringArray(fields, name) {
   return v.arrayValue.values.map((x) => x.stringValue || "").filter(Boolean);
 }
 
-// ---- サービスアカウント -------------------------------------------------------
 async function getServiceAccountToken(env) {
   const now = Date.now();
   if (saTokenCache && saTokenCache.expiresAt > now + 60 * 1000) return saTokenCache.token;
@@ -233,7 +210,7 @@ async function getServiceAccountToken(env) {
     iss: email, sub: email,
     aud: "https://oauth2.googleapis.com/token",
     iat, exp: iat + 3600,
-    scope: "https://www.googleapis.com/auth/datastore.readonly"
+    scope: "https://www.googleapis.com/auth/datastore"
   });
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "post",
@@ -292,7 +269,6 @@ function pemToDer(pem) {
   return bytes.buffer;
 }
 
-// ---- ユーティリティ -----------------------------------------------------------
 function requireEnv(env, name) {
   if (!env[name]) throw codedError("config-missing", "環境変数 " + name + " が未設定です。");
   return env[name];

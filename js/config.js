@@ -1,4 +1,3 @@
-// GakuCode 本番設定。tokenExchangeUrl（Workers）投入で本番モードになる。
 window.GAKUCODE_CONFIG = {
   "gakuboardFirebase": {
     "apiKey": "AIzaSyBoYqP9IwGyvPAkmfFeaVlXkCHAvXIP7wQ",

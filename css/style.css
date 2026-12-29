@@ -88,7 +88,6 @@ textarea.code:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .big-num{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
 .note{font-size:14.5px;color:var(--muted);margin-top:14px}
 
-/* タイピング */
 .typing-target{font-family:ui-monospace,Consolas,monospace;font-size:36px;font-weight:700;color:#17202b;letter-spacing:2px;line-height:1.7;word-break:break-all;margin:8px 0 16px}
 .typing-target .ok{color:#067647}
 .typing-target .ng{color:#d92d20;background:#ffe9e7}
@@ -98,7 +97,6 @@ textarea.code:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .typing-stats .stat b{font-size:24px;display:block}
 .rank{font-size:44px;font-weight:900;color:#0b8a5f}
 
-/* キーボードマニュアル（右下ボタン＋モーダル） */
 .kb-fab{position:fixed;right:18px;bottom:18px;z-index:50;background:#123c2b;color:#fff;border:0;border-radius:999px;padding:13px 20px;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 .kb-overlay{position:fixed;inset:0;background:rgba(10,25,18,.55);z-index:60;display:none;align-items:center;justify-content:center;padding:16px}
 .kb-overlay.open{display:flex}
@@ -116,7 +114,6 @@ textarea.code:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .kb-legend{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0;font-size:14px}
 .kb-legend span{border-radius:8px;padding:4px 10px}
 
-/* マイ作品エディタ（Monaco Editor） */
 .work-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
 .work-tab{border:1px solid var(--border);background:#eef3fb;color:var(--text);
   border-radius:10px 10px 0 0;padding:10px 18px;font-size:15px;font-weight:800;cursor:pointer;
@@ -131,14 +128,12 @@ textarea.code:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .qa-body summary{font-weight:800;font-size:15.5px;cursor:pointer}
 .qa-body p{color:var(--muted);font-size:14.5px;margin:8px 0 2px;line-height:1.8}
 
-/* 状態ピル（ボタンではなく状態表示と分かる見た目） */
 .pill-status{border-style:dashed;font-weight:700;color:#3f4f61;background:#f0f4f9;cursor:default}
 .pill-status::before{content:"●";margin-right:6px;font-size:11px;vertical-align:2px}
 .pill-status.is-before::before{color:#b54708}
 .pill-status.is-login::before{color:#067647}
 .pill-status.is-demo::before{color:#6941c6}
 
-/* コース詳細: 章の折りたたみ・検索・次にやるレッスン */
 .search-label{display:block;font-weight:800;font-size:15.5px;margin-bottom:4px}
 .search-label .input{margin-top:6px;font-size:16px}
 .chapter{margin-bottom:12px}
@@ -153,19 +148,16 @@ textarea.code:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .lesson-row.next-lesson{border:2px solid var(--accent);background:#eef3fb}
 .tag.next-tag{background:var(--accent);border-color:var(--accent);color:#fff;margin-left:8px}
 
-/* 選んで挑戦 A/B ボタン */
 .choice-card{background:#fff8e6}
 .choice-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
 .choice-btn{text-align:left;font-size:16px;line-height:1.6;padding:14px 16px;background:#fff}
 .choice-btn.selected{border:2px solid var(--accent);background:#e6f0ff;color:var(--accent-dark)}
 .choice-btn.selected::after{content:"（選択中）";font-weight:800}
 
-/* タイピング補助 */
 .typing-example-label{font-weight:800;color:var(--muted);font-size:14.5px;margin:6px 0 0}
 .typing-input{font-size:19px;padding:15px 16px}
 .btn:disabled,.btn2:disabled{opacity:.55;cursor:not-allowed}
 
-/* スマホ幅（〜480px） */
 @media(max-width:480px){
   body{font-size:15.5px}
   .topbar{padding:10px 14px}

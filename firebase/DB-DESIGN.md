@@ -52,7 +52,7 @@ GakuCabinet と同じ2段トグルを GakuBoard 側に追加する。
 - `assignments/{assignmentId}`: 課題配信（先生、クラス、レッスン範囲、期限）
 - `submissions/{assignmentId}_{uid}`: 提出状態、先生コメント
 - `typingResults/{uid}_{timestamp}`: タイピング結果
-- `quizResults/{uid}_{lessonId}`: おまけ確認問題の結果
+- `quizResults/{uid}_{lessonId}`: 確認問題の結果
 
 学校・クラス・名簿の正は GakuBoard 側に置き、GakuCode 側には複製しない
 （クレームで受け取る）。これで名簿の二重管理を避ける。

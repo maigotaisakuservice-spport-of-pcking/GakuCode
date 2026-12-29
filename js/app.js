@@ -1,5 +1,3 @@
-// GakuCode 画面。QUREO（テキストプログラミング）の仕組みを参考に、
-// スモールステップ＋ナビの対話＋例→やってみよう、の形で進む。
 (function () {
   var main = document.getElementById("main");
   var sidebar = document.getElementById("sidebar");
@@ -7,10 +5,10 @@
   var current = "home";
   var lessonCourse = "web";
   var lessonIndex = { web: 7, py: 18 };
-  var workEditor = null; // {id,title,course,lessonId,files:{name:code},active}
+  var workEditor = null;
   var monacoEditor = null;
   var monacoPromise = null;
-  var lessonChoice = {}; // レッスンID -> 選んだ挑戦（A/B）
+  var lessonChoice = {};
 
   var NAV = [
     ["共通", [["login", "ログイン"]]],
@@ -232,14 +230,14 @@
     var role = sess && sess.claims && sess.claims.role;
     var student = NAV[1];
     if (window.GakuCodeAuth.demoForced || (sess && sess.demo)) {
-      // デモでは先生・管理画面も見せられるよう、区別して表示する。
+
       return [NAV[0], student,
         ["先生・管理（デモ）", NAV[2][1].concat(NAV[3][1])]];
     }
-    if (!sess) return [NAV[0]]; // ログイン前はログイン画面のみ
+    if (!sess) return [NAV[0]];
     if (role === "teacher") return [NAV[0], student, NAV[2]];
     if (role === "school_admin" || role === "admin" || role === "super_admin") return NAV;
-    return [NAV[0], student]; // 生徒など
+    return [NAV[0], student];
   }
   function renderNav() {
     var groups = navGroups();
@@ -309,8 +307,6 @@
     });
   }
 
-
-  // ---- マイ作品エディタ（Monaco Editor） --------------------------------
   var WORK_TEMPLATES = {
     web: {
       "index.html": "<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<title>わたしの作品</title>\n</head>\n<body>\n<h1>わたしの作品</h1>\n<p>ここに文章を書きます。</p>\n<button id=\"btn\">押してください</button>\n<p id=\"msg\"></p>\n</body>\n</html>\n",
@@ -360,7 +356,7 @@
     try {
       var parsed = JSON.parse(code);
       if (parsed && parsed.format === "gakucode-files-v1" && parsed.files) return parsed.files;
-    } catch (e) { /* 単一コード作品 */ }
+    } catch (e) {  }
     if (w && w.course === "python") return { "main.py": code };
     return { "index.html": code, "style.css": "", "script.js": "" };
   }
@@ -828,7 +824,7 @@
         if (label) label.textContent = "お題（もう一度挑戦できます）";
         var total = tState.correct + tState.miss;
         var acc = total ? Math.round(tState.correct / total * 100) : 0;
-        var speed = total; // 60秒なので文字数=文字/分
+        var speed = total;
         var score = Math.round(speed * acc / 100);
         var rank = score >= 220 ? "S" : score >= 170 ? "A" : score >= 120 ? "B" : score >= 80 ? "C" : score >= 45 ? "D" : "E";
         document.getElementById("t-result").innerHTML =
@@ -919,12 +915,11 @@
     window.scrollTo(0, 0);
   }
 
-  // キーボードマニュアル（右下ボタンで開く。Windows / iPad 両対応）
   function keyHtml(label, sub, cls) {
     return '<div class="key ' + (cls || "") + '">' + label + (sub ? "<small>" + sub + "</small>" : "") + "</div>";
   }
   function kbBoard(kind) {
-    // 指の色: f1左小指 f2左薬指 f3左中指 f4左人差し指 f5右人差し指 f6右中指 f7右薬指 f8右小指
+
     var rows = [
       [["1","f1"],["2","f2"],["3","f3"],["4","f4"],["5","f4"],["6","f5"],["7","f5"],["8","f6"],["9","f7"],["0","f8"],["-","f8"],["=","f8"]],
       [["Q","f1"],["W","f2"],["E","f3"],["R","f4"],["T","f4"],["Y","f5"],["U","f5"],["I","f6"],["O","f7"],["P","f8"]],
@@ -1013,10 +1008,7 @@
     });
   }
 
-  // 入口ゲート: GakuCodeはGakuBoard契約者向けサービス。
-  // GakuBoard経由（起動トークン付き）でないアクセスは入れない。
-  // 本番では起動トークンをサーバーで検証し、契約確認後にのみ
-  // GakuCodeプロジェクト用カスタムトークンを発行する（firebase/DB-DESIGN.md）。
+  // 入口の表示制御。実際の利用可否はサーバー側で判定する。
   function checkLaunchGate() {
     try {
       var params = new URLSearchParams(location.search);
@@ -1032,7 +1024,7 @@
         var refHost = new URL(document.referrer).hostname;
         if (refHost === "gakuboard.f5.si") return true;
       }
-    } catch (e) { /* ゲート判定失敗時は閉じる */ }
+    } catch (e) {  }
     return false;
   }
   function showGateBlocked() {
@@ -1054,9 +1046,6 @@
       "</div>";
   }
 
-  // デモ入口ゲート: demo/ への直接アクセスは入れない。
-  // 本体のログイン画面「デモを見る」から来た場合のみ
-  // （クリック時に sessionStorage フラグを立てる。リファラー判定も併用）。
   function checkDemoGate() {
     try {
       if (sessionStorage.getItem("gakucode-demo-entry") === "1") return true;
@@ -1064,7 +1053,7 @@
         var refHost = new URL(document.referrer).hostname;
         if (refHost === "gakucode.gakuboard.f5.si" || refHost === location.hostname) return true;
       }
-    } catch (e) { /* 判定失敗時は閉じる */ }
+    } catch (e) {  }
     return false;
   }
   function showDemoGateBlocked() {
@@ -1084,7 +1073,7 @@
   setupKeyboardManual();
 
   if (window.GakuCodeAuth.demoForced) {
-    // demo/ 配下: デモモード強制。本番の契約データには触れない。
+
     if (checkDemoGate()) {
       setPill("状態：デモモード", "is-demo");
       render();
@@ -1093,7 +1082,7 @@
     }
   } else if (checkLaunchGate()) {
     setPill(window.GakuCodeAuth.configured ? "状態：ログイン前" : "状態：設定未投入", "is-before");
-    // 本番セッションが残っていれば復元して進捗を読み込む。
+
     window.GakuCodeAuth.restore().then(function (sess) {
       if (sess) {
         setPill("状態：ログイン中" + ((sess.displayName || sess.email) ? "（" + (sess.displayName || sess.email) + "）" : ""), "is-login");

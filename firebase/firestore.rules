@@ -1,7 +1,6 @@
 rules_version = '2';
-// GakuCode プロジェクト用 Firestore ルール
-// 前提: GakuBoard Auth の ID トークンをサーバーで検証し、
-// 契約・学校・役割クレーム付きカスタムトークンでログインしている。
+// 既定は拒否。許可は必要最小限に限る。
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -13,7 +12,6 @@ service cloud.firestore {
     function schoolId() { return request.auth.token.schoolId; }
     function isTeacher() { return role() == 'teacher' || role() == 'school_admin' || role() == 'tenant_admin'; }
 
-    // プロフィール: 本人のみ読み書き。役割・学校はクレームと一致する場合のみ。
     match /profiles/{uid} {
       allow read: if contracted() && (request.auth.uid == uid || isTeacher());
       allow create, update: if contracted() && request.auth.uid == uid
@@ -22,7 +20,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // レッスン進捗: 本人のみ書ける。先生は自校分を読める。
     match /progress/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
         || (isTeacher() && resource.data.schoolId == schoolId()));
@@ -33,7 +30,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 作品: 所有者のみ編集。公開作品は自校で読める。
     match /works/{workId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
         || (resource.data.visibility == 'school' && resource.data.schoolId == schoolId()));
@@ -42,7 +38,6 @@ service cloud.firestore {
       allow update, delete: if contracted() && resource.data.uid == request.auth.uid;
     }
 
-    // 課題配信: 先生のみ作成・編集。自校の生徒は読める。
     match /assignments/{assignmentId} {
       allow read: if contracted() && resource.data.schoolId == schoolId();
       allow create, update: if contracted() && isTeacher()
@@ -51,8 +46,6 @@ service cloud.firestore {
         && resource.data.schoolId == schoolId();
     }
 
-    // 提出: 生徒は自分の提出のみ（先生コメントは書けない）。
-    // 先生は自校の提出へコメント・差し戻しができる。
     match /submissions/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
         || (isTeacher() && resource.data.schoolId == schoolId()));
@@ -69,7 +62,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // タイピング・おまけ確認問題: 本人のみ書ける。
     match /typingResults/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
         || (isTeacher() && resource.data.schoolId == schoolId()));
@@ -85,7 +77,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // その他は全て拒否
     match /{document=**} {
       allow read, write: if false;
     }

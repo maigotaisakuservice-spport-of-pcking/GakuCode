@@ -1,17 +1,4 @@
-// GakuCode Auth（本番実装）
-//
-// 流れ:
-// 1. GakuBoard の Firebase Auth で Google / Microsoft ログイン（signInWithPopup）
-// 2. ID トークンを取得し、起動トークンと一緒に tokenExchangeUrl（Cloudflare Workers）へ POST
-// 3. Workers が ID トークン検証＋GakuBoard 側のプロフィール／GakuCode 契約確認を行い、
-//    契約が有効な場合だけ GakuCode プロジェクト用カスタムトークンを返す
-// 4. カスタムトークンで GakuCode プロジェクトへ signInWithCustomToken
-//    以降の Firestore アクセスは、クレーム（tenantId/schoolId/role/gakucodeContract）
-//    をセキュリティルールで強制する
-//
-// 設定（gakuboardFirebase / gakucodeFirebase / tokenExchangeUrl）が揃っていない
-// 場合のみデモログインにフォールバックする。デモ体験の正式な入口は demo/ 配下で、
-// demo/ では window.GAKUCODE_DEMO = true により設定があってもデモモードになる。
+// 利用可否の判定はサーバー側で行う。クライアントの表示制御は補助にすぎない。
 (function () {
   var cfg = window.GAKUCODE_CONFIG || {};
   var demoForced = !!window.GAKUCODE_DEMO;
@@ -21,7 +8,7 @@
     !!cfg.tokenExchangeUrl;
 
   var sdkPromise = null;
-  var session = null; // { demo, uid, email, claims }
+  var session = null;
 
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
@@ -31,7 +18,6 @@
     });
   }
 
-  // Firebase compat SDK を読み込み、2プロジェクトを名前付きアプリで初期化する。
   function initFirebase() {
     if (!configured) return Promise.resolve(null);
     if (sdkPromise) return sdkPromise;
@@ -64,8 +50,6 @@
     return err;
   }
 
-  // ID トークンを Workers へ送り、カスタムトークンを受け取る。
-  // Workers 側で CORS を GakuCode ドメインのみに制限している。
   function exchangeToken(idToken) {
     return fetch(cfg.tokenExchangeUrl, {
       method: "POST",
@@ -97,7 +81,6 @@
     return session;
   }
 
-  // provider: 'google' | 'microsoft'
   function signIn(provider) {
     if (!configured) {
       session = { demo: true, uid: "demo-user", email: "", claims: { role: "student" } };
@@ -119,7 +102,6 @@
     });
   }
 
-  // ページ再読み込み時のセッション復元（GakuCode プロジェクト側のログイン状態）。
   function restore() {
     if (!configured) return Promise.resolve(null);
     return initFirebase().then(function (fb) {
@@ -154,7 +136,7 @@
     configured: configured,
     demoForced: demoForced,
     getSession: function () { return session; },
-    // db.js 用: Firestore インスタンス（未設定時は null）
+
     getFirestore: function () {
       return initFirebase().then(function (fb) { return fb ? fb.db : null; });
     }

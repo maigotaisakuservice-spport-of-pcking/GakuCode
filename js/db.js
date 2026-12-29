@@ -1,13 +1,4 @@
-// GakuCode DB（本番実装）
-//
-// 本番: GakuCode 専用 Firebase プロジェクトの Firestore。
-//   ログイン後に auth.js がカスタムトークンでサインイン済みであり、
-//   クレーム（tenantId/schoolId/role/gakucodeContract）をルールで強制する。
-// デモ／設定未投入: localStorage に保存する（demo/ 配下の体験用）。
-//   デモから本番の契約データには一切触れない。
-//
-// 同期 API（isDone / getProgress）はキャッシュを返し、
-// ログイン後の loadProgress() で Firestore からキャッシュへ読み込む。
+// データアクセスの可否はサーバー側のルールで強制する。
 (function () {
   var PROGRESS_KEY = "gakucode-progress-v1";
   var WORKS_KEY = "gakucode-works-v1";
@@ -39,11 +30,9 @@
   function nowIso() { return new Date().toISOString(); }
   function firestore() { return window.GakuCodeAuth.getFirestore(); }
 
-  // ---- 進捗 -------------------------------------------------------------
   function getProgress() { return progressCache; }
   function isDone(lessonId) { return !!(progressCache[lessonId] && progressCache[lessonId].done); }
 
-  // ログイン後に Firestore の自分の進捗をキャッシュへ読み込む。
   function loadProgress() {
     if (!isProduction()) {
       progressCache = loadLocal(PROGRESS_KEY);
@@ -81,9 +70,8 @@
     }).then(function () { return progressCache; });
   }
 
-  // 先生画面用: 自校の全進捗（ルールで先生のみ自校分を読める）。
   function listSchoolProgress() {
-    if (!isProduction()) return Promise.resolve(null); // デモは画面側サンプル表示
+    if (!isProduction()) return Promise.resolve(null);
     return firestore().then(function (db) {
       return db.collection("progress").where("schoolId", "==", schoolId()).get();
     }).then(function (snap) {
@@ -93,7 +81,6 @@
     });
   }
 
-  // ---- 作品 -------------------------------------------------------------
   function saveWork(work) {
     var record = {
       uid: uid(),
@@ -156,7 +143,6 @@
     return firestore().then(function (db) { return db.collection("works").doc(id).delete(); });
   }
 
-  // ---- タイピング／確認問題 ----------------------------------------------
   function saveTypingResult(result) {
     var record = {
       uid: uid(), schoolId: schoolId(),
@@ -201,7 +187,6 @@
     }).then(function () { return record; });
   }
 
-  // ---- 課題／提出 ---------------------------------------------------------
   function createAssignment(assignment) {
     var record = {
       schoolId: schoolId(),
@@ -277,7 +262,6 @@
     });
   }
 
-  // 先生コメント（先生のみ。ルールでも強制）。
   function setTeacherComment(assignmentId, studentUid, comment) {
     if (!isProduction()) return Promise.resolve();
     return firestore().then(function (db) {
