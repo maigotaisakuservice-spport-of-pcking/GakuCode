@@ -107,13 +107,25 @@
     };
     if (!isProduction()) {
       var works = loadLocal(WORKS_KEY);
-      record.id = "local-" + Date.now();
-      record.createdAt = record.updatedAt;
+      if (work.id) {
+        var existing = works.filter(function (w) { return w.id === work.id; })[0];
+        record.id = work.id;
+        record.createdAt = (existing && existing.createdAt) || record.updatedAt;
+        works = works.filter(function (w) { return w.id !== work.id; });
+      } else {
+        record.id = "local-" + Date.now();
+        record.createdAt = record.updatedAt;
+      }
       works.unshift(record);
       saveLocal(WORKS_KEY, works);
       return Promise.resolve(record);
     }
     return firestore().then(function (db) {
+      if (work.id) {
+        record.id = work.id;
+        return db.collection("works").doc(work.id).set(record, { merge: true })
+          .then(function () { return record; });
+      }
       record.createdAt = record.updatedAt;
       return db.collection("works").add(record).then(function (ref) {
         record.id = ref.id;

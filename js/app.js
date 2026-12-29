@@ -7,6 +7,9 @@
   var current = "home";
   var lessonCourse = "web";
   var lessonIndex = { web: 7, py: 18 };
+  var workEditor = null; // {id,title,course,lessonId,files:{name:code},active}
+  var monacoEditor = null;
+  var monacoPromise = null;
 
   var NAV = [
     ["共通", [["login", "ログイン"]]],
@@ -129,7 +132,14 @@
         '<p class="msg" id="msg"></p><div id="t-result"></div></div>';
     },
     works: function () {
-      return head("マイ作品", "作ったWebページやプログラムを保存できます。レッスン画面の「作品として保存」から追加できます。") +
+      if (workEditor) return workEditorHtml();
+      return head("マイ作品", "自由に作品を作れます。新しい作品を作るか、保存した作品を開いて編集してください。レッスン画面の「作品として保存」で追加した作品も開けます。") +
+        '<div class="cards" style="margin-bottom:16px">' +
+        '<div class="card"><h3>Web作品を新規作成</h3><p>index.html / style.css / script.js の3ファイルで作ります。プレビューで確認できます。</p>' +
+        '<p class="actions"><button class="btn" id="new-web-work">Web作品を作る</button></p></div>' +
+        '<div class="card"><h3>Python作品を新規作成</h3><p>main.py の1ファイルで作ります。実行して出力を確認できます。</p>' +
+        '<p class="actions"><button class="btn" id="new-py-work">Python作品を作る</button></p></div></div>' +
+        '<h3 style="margin:8px 0 12px">保存した作品</h3>' +
         '<div id="works-list"><p class="lead">読み込んでいます…</p></div>';
     },
     teacher: function () {
@@ -203,7 +213,9 @@
         document.head.appendChild(s);
       });
     }
+    var loaded = false;
     return pyodidePromise.then(function (py) {
+      loaded = true;
       var lines = [];
       py.setStdout({ batched: function (t) { lines.push(t); } });
       return py.runPythonAsync(code).then(function () {
@@ -211,37 +223,303 @@
         return out.textContent;
       });
     }).catch(function (e) {
-      out.textContent = "実行できませんでした。ネットワーク接続を確認してください。\n" + e;
+      if (!loaded) {
+        out.textContent = "Pythonを読み込めませんでした。ネットワーク接続を確認してください。";
+        return "";
+      }
+      var text = String(e && e.message ? e.message : e);
+      var lineMatch = text.match(/line (\d+)/);
+      var hints = {
+        NameError: "名前の書き間違い、または定義していない変数を使っている可能性があります。",
+        SyntaxError: "括弧や引用符の閉じ忘れ、コロン（:）の付け忘れを確認してください。",
+        IndentationError: "字下げ（行頭の空白）のそろえ方を確認してください。",
+        TypeError: "数字と文字など、種類の違うものを計算していないか確認してください。",
+        ZeroDivisionError: "0で割っています。割る数が0にならないようにしてください。",
+        IndexError: "リストの範囲の外を指定しています。番号を確認してください。"
+      };
+      var hint = "";
+      Object.keys(hints).forEach(function (k) { if (text.indexOf(k) !== -1) hint = hints[k]; });
+      out.textContent = "エラーが発生しました。" +
+        (lineMatch ? "\n" + lineMatch[1] + "行目付近を確認してください。" : "") +
+        (hint ? "\n対処のヒント: " + hint : "") +
+        "\n\n詳しい内容:\n" + text;
+      setMsg("エラーが発生しました。出力欄の説明を確認してください。", false);
       return "";
     });
   }
 
 
+  // ---- マイ作品エディタ（Monaco Editor） --------------------------------
+  var WORK_TEMPLATES = {
+    web: {
+      "index.html": "<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<title>わたしの作品</title>\n</head>\n<body>\n<h1>わたしの作品</h1>\n<p>ここに文章を書きます。</p>\n<button id=\"btn\">押してください</button>\n<p id=\"msg\"></p>\n</body>\n</html>\n",
+      "style.css": "body {\n  font-family: sans-serif;\n  padding: 24px;\n  background: #f6f8fb;\n}\nh1 { color: #2563eb; }\nbutton {\n  padding: 10px 20px;\n  font-size: 16px;\n  border-radius: 10px;\n}\n",
+      "script.js": "document.getElementById(\"btn\").onclick = function () {\n  document.getElementById(\"msg\").textContent = \"押されました。\";\n};\n"
+    },
+    python: {
+      "main.py": "# 自由にプログラムを書いてください\nprint(\"こんにちは\")\n"
+    }
+  };
+  var WORK_SNIPPETS = {
+    "index.html": [
+      ["HTMLの骨組み", "<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<title>タイトル</title>\n</head>\n<body>\n\n</body>\n</html>\n"],
+      ["見出し", "<h2>見出し</h2>\n"],
+      ["段落", "<p>文章を書きます。</p>\n"],
+      ["ボタン", "<button id=\"btn\">押してください</button>\n"],
+      ["リンク", "<a href=\"https://example.com\">リンク</a>\n"],
+      ["リスト", "<ul>\n  <li>項目1</li>\n  <li>項目2</li>\n</ul>\n"]
+    ],
+    "style.css": [
+      ["中央寄せ", ".center {\n  text-align: center;\n}\n"],
+      ["ボタンの装飾", "button {\n  background: #2563eb;\n  color: #ffffff;\n  border: 0;\n  border-radius: 10px;\n  padding: 10px 20px;\n}\n"],
+      ["カード", ".card {\n  background: #ffffff;\n  border: 1px solid #dbe3ec;\n  border-radius: 14px;\n  padding: 18px;\n}\n"]
+    ],
+    "script.js": [
+      ["ボタンのクリック", "document.getElementById(\"btn\").onclick = function () {\n  document.getElementById(\"msg\").textContent = \"押されました。\";\n};\n"],
+      ["console.log", "console.log(\"確認\");\n"],
+      ["for文", "for (let i = 0; i < 5; i++) {\n  console.log(i);\n}\n"],
+      ["if文", "if (true) {\n  console.log(\"条件が成り立ちました。\");\n} else {\n  console.log(\"条件が成り立ちませんでした。\");\n}\n"]
+    ],
+    "main.py": [
+      ["print", "print(\"こんにちは\")\n"],
+      ["for文", "for i in range(5):\n    print(i)\n"],
+      ["if文", "x = 10\nif x >= 10:\n    print(\"10以上です\")\nelse:\n    print(\"10未満です\")\n"],
+      ["関数", "def greet(name):\n    return \"こんにちは、\" + name + \"さん\"\n\nprint(greet(\"太郎\"))\n"],
+      ["リスト", "items = [\"りんご\", \"みかん\", \"ぶどう\"]\nfor item in items:\n    print(item)\n"]
+    ]
+  };
+  function workLanguage(name) {
+    if (/\.html$/.test(name)) return "html";
+    if (/\.css$/.test(name)) return "css";
+    if (/\.js$/.test(name)) return "javascript";
+    return "python";
+  }
+  function parseWorkFiles(w) {
+    var code = (w && w.code) || "";
+    try {
+      var parsed = JSON.parse(code);
+      if (parsed && parsed.format === "gakucode-files-v1" && parsed.files) return parsed.files;
+    } catch (e) { /* 単一コード作品 */ }
+    if (w && w.course === "python") return { "main.py": code };
+    return { "index.html": code, "style.css": "", "script.js": "" };
+  }
+  function openWorkEditor(w) {
+    var files = parseWorkFiles(w);
+    workEditor = {
+      id: w.id || null, title: w.title || "", course: w.course || "web",
+      lessonId: w.lessonId || "", files: files, active: Object.keys(files)[0]
+    };
+    current = "works"; render();
+  }
+  function newWorkEditor(course) {
+    var files = {};
+    Object.keys(WORK_TEMPLATES[course]).forEach(function (k) { files[k] = WORK_TEMPLATES[course][k]; });
+    workEditor = {
+      id: null, title: course === "python" ? "新しいPython作品" : "新しいWeb作品",
+      course: course, lessonId: "", files: files, active: Object.keys(files)[0]
+    };
+    current = "works"; render();
+  }
+  function workEditorHtml() {
+    var w = workEditor;
+    var tabs = Object.keys(w.files).map(function (name) {
+      return '<button class="work-tab' + (name === w.active ? " on" : "") + '" data-file="' + esc(name) + '">' + esc(name) + "</button>";
+    }).join("");
+    var snippets = (WORK_SNIPPETS[w.active] || []).map(function (s, i) {
+      return '<button class="btn2 snippet-btn" data-snippet="' + i + '">' + esc(s[0]) + "</button>";
+    }).join("");
+    var qa = [
+      ["作品はどうやって保存しますか？", "タイトルを入力して「保存する」を押してください。保存した作品は「マイ作品」の一覧から開いて、編集して再保存できます。"],
+      ["プレビューや実行はどうしますか？", "Web作品は「プレビューする」、Python作品は「実行する」を押してください。保存しなくても確認できます。"],
+      ["エラーが出たらどうしますか？", "エラーの説明に表示される行番号の近くを確認してください。括弧や引用符の閉じ忘れ、名前の書き間違いがよくある原因です。"],
+      ["ファイルの役割を教えてください。", "index.htmlはページの内容、style.cssは見た目、script.jsは動きを担当します。Python作品はmain.pyにプログラムを書きます。"],
+      ["タブを切り替えると書いた内容は消えますか？", "消えません。タブを切り替えても内容は保持されます。ただし、保存するまでは記録されませんので、終わるときは保存してください。"],
+      ["入力補助はありますか？", "入力中に候補が表示されます。括弧や引用符は自動で閉じます。よく使う書き方は、スニペットのボタンから挿入できます。"]
+    ].map(function (item) {
+      return "<details><summary>" + item[0] + "</summary><p>" + item[1] + "</p></details>";
+    }).join("");
+    return head("作品を編集", "自由に書いて、実行やプレビューで確認して、保存できます。") +
+      '<div class="card">' +
+      '<label style="font-weight:800">タイトル<input class="input" id="work-title" value="' + esc(w.title) + '" placeholder="作品のタイトルを入力してください"></label>' +
+      '<div class="work-tabs">' + tabs + "</div>" +
+      '<div class="snippet-row"><span>スニペットを挿入：</span>' + snippets + "</div>" +
+      '<div id="monaco-box" class="monaco-box"></div>' +
+      '<textarea class="code" id="work-fallback" spellcheck="false" style="display:none">' + esc(w.files[w.active]) + "</textarea>" +
+      '<p class="note" id="editor-note">エディタを読み込んでいます…</p>' +
+      '<div class="actions"><button class="btn" id="work-run">' + (w.course === "python" ? "実行する" : "プレビューする") + "</button>" +
+      '<button class="btn" id="work-save">保存する</button>' +
+      (w.id ? '<button class="btn2" id="work-delete">この作品を削除</button>' : "") +
+      '<button class="btn2" id="work-back">一覧へ戻る</button></div>' +
+      '<p class="msg" id="msg"></p></div>' +
+      '<div class="panes" style="margin-top:14px"><div class="pane"><div class="pane-head"><span>' +
+      (w.course === "python" ? "出力" : "プレビュー") + '</span><span>実行結果</span></div>' +
+      (w.course === "python"
+        ? '<div class="output" id="output">「実行する」を押すと、ここに結果が出ます。</div>'
+        : '<iframe class="preview" id="work-preview" title="作品プレビュー" sandbox="allow-scripts"></iframe>') +
+      '</div><div class="pane qa-panel"><div class="pane-head"><span>Q&amp;A</span><span>よくある質問</span></div>' +
+      '<div class="qa-body">' + qa + "</div></div></div>";
+  }
+  function syncEditorToFiles() {
+    if (!workEditor) return;
+    if (monacoEditor) workEditor.files[workEditor.active] = monacoEditor.getValue();
+    else {
+      var fb = document.getElementById("work-fallback");
+      if (fb && fb.style.display !== "none") workEditor.files[workEditor.active] = fb.value;
+    }
+  }
+  function loadMonaco() {
+    if (window.monaco) return Promise.resolve(window.monaco);
+    if (monacoPromise) return monacoPromise;
+    monacoPromise = new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { reject(new Error("timeout")); }, 10000);
+      window.MonacoEnvironment = {
+        getWorkerUrl: function () {
+          return "data:text/javascript;charset=utf-8," + encodeURIComponent(
+            "self.MonacoEnvironment={baseUrl:'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/'};" +
+            "importScripts('https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/base/worker/workerMain.js');");
+        }
+      };
+      var s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js";
+      s.onload = function () {
+        window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs" } });
+        window.require(["vs/editor/editor.main"], function () {
+          clearTimeout(timer); resolve(window.monaco);
+        }, function (e) { clearTimeout(timer); reject(e); });
+      };
+      s.onerror = function () { clearTimeout(timer); reject(new Error("load failed")); };
+      document.head.appendChild(s);
+    });
+    return monacoPromise;
+  }
+  function setupWorkEditor() {
+    if (!workEditor) return;
+    var box = document.getElementById("monaco-box");
+    var fb = document.getElementById("work-fallback");
+    var note = document.getElementById("editor-note");
+    loadMonaco().then(function (monaco) {
+      if (!workEditor || !document.getElementById("monaco-box")) return;
+      monacoEditor = monaco.editor.create(box, {
+        value: workEditor.files[workEditor.active],
+        language: workLanguage(workEditor.active),
+        theme: "vs",
+        fontSize: 16, lineHeight: 26, tabSize: 2,
+        minimap: { enabled: false },
+        wordWrap: "on", automaticLayout: true, scrollBeyondLastLine: false,
+        quickSuggestions: true, suggestOnTriggerCharacters: true,
+        autoClosingBrackets: "always", autoClosingQuotes: "always",
+        formatOnType: true, snippetSuggestions: "inline"
+      });
+      if (note) note.textContent = "入力中に候補が表示されます。括弧や引用符は自動で閉じます。";
+    }).catch(function () {
+      if (box) box.style.display = "none";
+      if (fb) fb.style.display = "block";
+      if (note) note.textContent = "高機能エディタを読み込めなかったため、通常の入力欄で編集できます。";
+    });
+    main.querySelectorAll(".work-tab").forEach(function (b) {
+      b.onclick = function () {
+        syncEditorToFiles();
+        workEditor.active = b.dataset.file;
+        render();
+      };
+    });
+    main.querySelectorAll(".snippet-btn").forEach(function (b) {
+      b.onclick = function () {
+        var text = WORK_SNIPPETS[workEditor.active][Number(b.dataset.snippet)][1];
+        if (monacoEditor) {
+          var sel = monacoEditor.getSelection();
+          monacoEditor.executeEdits("snippet", [{ range: sel, text: text, forceMoveMarkers: true }]);
+          monacoEditor.focus();
+        } else if (fb) {
+          var pos = fb.selectionStart || fb.value.length;
+          fb.value = fb.value.slice(0, pos) + text + fb.value.slice(pos);
+          fb.focus();
+        }
+        setMsg("スニペットを挿入しました。内容を書き換えて使ってください。", true);
+      };
+    });
+    var runBtn = document.getElementById("work-run");
+    if (runBtn) runBtn.onclick = runWorkPreview;
+    var saveBtn = document.getElementById("work-save");
+    if (saveBtn) saveBtn.onclick = saveCurrentWork;
+    var delBtn = document.getElementById("work-delete");
+    if (delBtn) delBtn.onclick = function () {
+      if (!confirm("この作品を削除しますか？")) return;
+      window.GakuCodeDB.deleteWork(workEditor.id).then(function () {
+        workEditor = null; render();
+      }).catch(function () { setMsg("削除に失敗しました。通信を確認してください。", false); });
+    };
+    var backBtn = document.getElementById("work-back");
+    if (backBtn) backBtn.onclick = function () { workEditor = null; render(); };
+  }
+  function runWorkPreview() {
+    syncEditorToFiles();
+    var w = workEditor;
+    if (w.course === "python") {
+      runPython(w.files["main.py"] || "").then(function () {});
+      return;
+    }
+    var html = w.files["index.html"] || "";
+    var style = "<style>\n" + (w.files["style.css"] || "") + "\n</style>";
+    var script = "<script>window.onerror=function(m,s,l){parent.postMessage({gakucodeWorkError:String(m),line:l},'*');};<\/script>" +
+      "<script>\n" + (w.files["script.js"] || "") + "\n<\/script>";
+    var doc;
+    if (/<\/head>/i.test(html)) doc = html.replace(/<\/head>/i, style + "</head>");
+    else doc = "<!DOCTYPE html><html lang='ja'><head><meta charset='utf-8'>" + style + "</head><body>" + html + "</body></html>";
+    if (/<\/body>/i.test(doc)) doc = doc.replace(/<\/body>/i, script + "</body>");
+    else doc += script;
+    document.getElementById("work-preview").srcdoc = doc;
+    setMsg("プレビューを表示しました。ボタンを押すなどして、動きを確認してください。", true);
+  }
+  function saveCurrentWork() {
+    syncEditorToFiles();
+    var w = workEditor;
+    var title = document.getElementById("work-title").value.trim();
+    if (!title) { setMsg("タイトルを入力してください。", false); return; }
+    w.title = title;
+    var code = w.course === "python"
+      ? (w.files["main.py"] || "")
+      : JSON.stringify({ format: "gakucode-files-v1", files: w.files });
+    window.GakuCodeDB.saveWork({
+      id: w.id, title: title, course: w.course, lessonId: w.lessonId, code: code
+    }).then(function (record) {
+      w.id = record.id;
+      setMsg("作品を保存しました。マイ作品の一覧から開いて編集できます。", true);
+    }).catch(function () {
+      setMsg("保存に失敗しました。ログイン状態と通信を確認してください。", false);
+    });
+  }
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.gakucodeWorkError && workEditor) {
+      setMsg("JavaScriptでエラーが発生しました。" +
+        (e.data.line ? "script.js の " + e.data.line + " 行目付近を確認してください。" : "") +
+        "内容: " + e.data.gakucodeWorkError, false);
+    }
+  });
+
   function loadWorks() {
     var el = document.getElementById("works-list");
-    if (!el) return;
+    if (!el || workEditor) return;
     window.GakuCodeDB.listWorks().then(function (works) {
       if (!works.length) {
-        el.innerHTML = '<div class="card"><p>まだ作品がありません。レッスン画面の「作品として保存」から追加できます。</p></div>';
+        el.innerHTML = '<div class="card"><p>まだ作品がありません。上の「Web作品を作る」または「Python作品を作る」から、自由に作れます。</p></div>';
         return;
       }
       el.innerHTML = '<div class="cards">' + works.map(function (w) {
         return '<div class="card"><h3>' + esc(w.title) + "</h3><p>" +
           (w.course === "python" ? "Python" : "Web") + "／" + esc(String(w.updatedAt || "").slice(0, 10)) +
-          '</p><p class="actions"><button class="btn2 work-open" data-id="' + esc(w.id) + '">コードを見る</button>' +
-          '<button class="btn2 work-delete" data-id="' + esc(w.id) + '">削除</button></p>' +
-          '<pre class="output" style="display:none;white-space:pre-wrap"></pre></div>';
+          '</p><p class="actions"><button class="btn2 work-open" data-id="' + esc(w.id) + '">開いて編集</button>' +
+          '<button class="btn2 work-delete" data-id="' + esc(w.id) + '">削除</button></p></div>';
       }).join("") + "</div>";
       el.querySelectorAll(".work-open").forEach(function (b) {
         b.onclick = function () {
           var w = works.filter(function (x) { return x.id === b.dataset.id; })[0];
-          var pre = b.closest(".card").querySelector("pre");
-          pre.textContent = w ? w.code : "";
-          pre.style.display = pre.style.display === "none" ? "block" : "none";
+          if (w) openWorkEditor(w);
         };
       });
       el.querySelectorAll(".work-delete").forEach(function (b) {
         b.onclick = function () {
+          if (!confirm("この作品を削除しますか？")) return;
           window.GakuCodeDB.deleteWork(b.dataset.id).then(loadWorks).catch(function () {});
         };
       });
@@ -511,6 +789,11 @@
         });
       };
     }
+    var newWeb = document.getElementById("new-web-work");
+    if (newWeb) newWeb.onclick = function () { newWorkEditor("web"); };
+    var newPy = document.getElementById("new-py-work");
+    if (newPy) newPy.onclick = function () { newWorkEditor("python"); };
+    setupWorkEditor();
     loadWorks();
     loadTeacher();
     loadAssignments();
@@ -518,6 +801,7 @@
   }
 
   function render() {
+    if (monacoEditor) { monacoEditor.dispose(); monacoEditor = null; }
     renderNav();
     main.innerHTML = SCREENS[current]();
     bind();
