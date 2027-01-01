@@ -1,4 +1,3 @@
-# 秘密情報はここに書かない。
 name = "gakucode-token-exchange"
 main = "token-exchange.js"
 compatibility_date = "2026-01-01"
@@ -6,3 +5,18 @@ compatibility_date = "2026-01-01"
 [vars]
 GAKUBOARD_PROJECT_ID = "gakuboard"
 GAKUCODE_PROJECT_ID = "gakucode-4a016"
+
+# 起動トークン一回限り化（必須。未束縛では入場を拒否する）
+[[durable_objects.bindings]]
+name = "LAUNCH_GUARD"
+class_name = "LaunchGuard"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LaunchGuard"]
+
+# 契約OFF後の失効リスト（必須。未束縛では入場を拒否する）
+# キー: revoke:uid:<uid> / revoke:tenant:<tenantId>
+[[kv_namespaces]]
+binding = "SESSION_REVOKE_KV"
+id = "1844e0b1184a4deeb664c26a67b6f319"

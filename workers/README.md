@@ -8,6 +8,8 @@ GAS ではなく Workers を使う理由: GAS のクォータ（同時実行30�
 避けるため。Workers 無料枠でも通常の学校利用には十分なリクエスト数を処理できます。
 
 CORS は `https://gakucode.gakuboard.f5.si` のみに制限しています。
+リクエストはJSONのみ、本文は16KBまでです。エラー応答は一般化し、設定名や内部状態を返しません。
+連打対策はプラットフォーム側のレート制限ルールで別途設定してください。
 
 ## 1. デプロイ
 
@@ -30,14 +32,14 @@ npx wrangler secret put GAKUBOARD_SA_EMAIL          # GakuBoard 側サービス�
 npx wrangler secret put GAKUBOARD_SA_PRIVATE_KEY    # その秘密鍵（PEM）
 npx wrangler secret put GAKUCODE_SA_EMAIL           # GakuCode 側サービスアカウントのメール
 npx wrangler secret put GAKUCODE_SA_PRIVATE_KEY     # その秘密鍵（PEM）
-npx wrangler secret put LAUNCH_SECRET               # 起動トークン検証用の共有秘密（本番必須推奨）
+npx wrangler secret put LAUNCH_SECRET               # 起動トークン検証用の共有秘密（本番必須）
 ```
 
 サービスアカウントの権限:
 
-- GakuBoard 側: Firestore の読み取りのみ（`roles/datastore.viewer` 相当）
-- GakuCode 側: カスタムトークン署名に使う。Firebase Authentication 管理者相当
-  （`roles/firebaseauth.admin`）があると確実
+- GakuBoard 側: 必要なコレクションの読み取りだけに絞る。プロジェクト全体の読み取り権限は避ける
+- GakuCode 側: カスタムトークン署名に必要な最小限に絞る
+- 鍵は定期的に入れ替え、侵害が疑われる場合は失効して再発行し、影響範囲を確認する
 
 秘密鍵は PEM 全文を貼り付けます（`\n` エスケープ形式でも可）。
 
@@ -47,7 +49,9 @@ npx wrangler secret put LAUNCH_SECRET               # 起動トークン検証�
 `wrangler.toml` の `[vars]` でコレクション名・フィールド名を変更してください。
 
 - プロフィール: `users/{uid}` に `tenantId` / `schoolId` / `classIds`（配列）/
-  `role`（student/teacher/school_admin/tenant_admin）/ `displayName`
+  `role`（student/teacher/school_admin/tenant_admin のみ。それ以外は発行拒否）/ `displayName`
+- `classIds` は文字列配列で最大50件・各100文字まで。表示名は100文字まで、メールは254文字までで、
+  暗号化形式（`enc:` で始まる値）はクレームに入れない
 - テナント契約: `tenants/{tenantId}` の `gakucodeContract`（bool）
 - 学校利用: `schools/{schoolId}` の `gakucodeEnabled`（bool）
 
@@ -56,15 +60,19 @@ npx wrangler secret put LAUNCH_SECRET               # 起動トークン検証�
 
 ## 4. 起動トークン（GakuBoard 経由の証明）
 
-`LAUNCH_SECRET` を設定すると、GakuBoard 側で発行した起動トークンが必須になります。
+本番では `LAUNCH_SECRET` が必須です。未設定のまま本番公開しないでください。
+起動トークンだけでの入場は、秘密が未設定なら拒否します。
 
-- 形式: `base64url(JSON{"uid": "...", "exp": <unix秒>}) + "." + base64url(HMAC-SHA256(前半, LAUNCH_SECRET))`
-- GakuBoard はログイン済みユーザー向けに短命（例: 5分）で発行し、
-  `https://gakucode.gakuboard.f5.si/#launch=<token>` で GakuCode を開く
-- UID 不一致・期限切れは 403 で拒否する
-
-未設定の間は起動トークン検証を省略します（入口ゲートと契約確認は有効なまま）。
-本番では必ず設定してください。
+- 形式: `base64url(JSON{"uid": "...", "exp": <unix秒>, "jti": "..."}) + "." + base64url(HMAC-SHA256(前半, LAUNCH_SECRET))`
+  （`jti` は必須。欠落は403）
+- `uid` は文字列で許可文字のみ、`exp` は数値必須で、現在時刻より後かつ10分以内のみ有効
+- GakuBoard はログイン済みユーザー向けに短命で発行し、
+  `https://gakucode.gakuboard.f5.si/#launch=<token>` で GakuCode を開く。
+  クエリ文字列形式は使わない
+- UID 不一致・期限切れ・形式不正は 403 で拒否する
+- 一回限り化はDurable Object（LAUNCH_GUARD）で原子的に消費する。同時リプレイも2回目は403。
+  バインディングがない場合は入場自体を拒否する（fail-closed）。失効リストKVも同様に必須。
+  共有ストレージは結果整合性のため、同時利用の完全な排他にはなりません
 
 ## 5. 動作確認
 
@@ -72,3 +80,12 @@ npx wrangler secret put LAUNCH_SECRET               # 起動トークン検証�
 - GakuCode にログインして、進捗保存・作品保存が Firestore に入ることを確認する
 - 契約トグルを OFF にした学校のアカウントで「契約が必要です」になることを確認する
 - ログは `npx wrangler tail` で確認できる
+- 異常系として、本文なし・型不正・16KB超・期限なし／文字列の起動トークン・
+  許可外の役割・クラス51件以上が拒否されることを確認する
+
+## 6. 復旧
+
+- 設定とルールは版管理し、誤反映時は直前の版へ戻せるようにする
+- 秘密値を紛失・漏えいした場合は失効・再発行し、発行側と同時に切り替える
+- データのバックアップ／時点復旧を有効化し、復旧訓練の記録を残す
+- 退会・卒業・契約終了時の削除と、異動時の付け替えは運用担当が監査記録付きで実施する
