@@ -1,5 +1,4 @@
 rules_version = '2';
-// 既定は拒否。許可は必要最小限に限る。
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -10,11 +9,24 @@ service cloud.firestore {
     }
     function role() { return request.auth.token.role; }
     function schoolId() { return request.auth.token.schoolId; }
-    function isTeacher() { return role() == 'teacher' || role() == 'school_admin' || role() == 'tenant_admin'; }
+    function isTeacher() {
+      return role() == 'teacher' || role() == 'school_admin' || role() == 'tenant_admin';
+    }
+    function ownSchool(data) { return data.schoolId == schoolId(); }
+    function isStr(v, max) { return v is string && v.size() <= max; }
+    function isNum(v, lo, hi) { return (v is int || v is float) && v >= lo && v <= hi; }
+    function lessonOk(id, course) {
+      return id is string && id.matches('(web|py)-[1-9][0-9]{0,2}')
+        && ((course == 'web' && id.matches('web-.*'))
+          || (course == 'python' && id.matches('py-.*')));
+    }
 
     match /profiles/{uid} {
-      allow read: if contracted() && (request.auth.uid == uid || isTeacher());
+      allow read: if contracted() && (request.auth.uid == uid
+        || (isTeacher() && ownSchool(resource.data)));
       allow create, update: if contracted() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+          ['role', 'schoolId', 'tenantId', 'classIds', 'displayName', 'email', 'updatedAt'])
         && request.resource.data.role == role()
         && request.resource.data.schoolId == schoolId();
       allow delete: if false;
@@ -22,58 +34,156 @@ service cloud.firestore {
 
     match /progress/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
-        || (isTeacher() && resource.data.schoolId == schoolId()));
-      allow create, update: if contracted()
+        || (isTeacher() && ownSchool(resource.data)));
+      allow create: if contracted()
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'schoolId', 'tenantId', 'course', 'lessonId', 'done', 'updatedAt'])
+        && docId == request.auth.uid + '_' + request.resource.data.lessonId
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.schoolId == schoolId()
-        && request.resource.data.course in ['web', 'python'];
+        && ownSchool(request.resource.data)
+        && lessonOk(request.resource.data.lessonId, request.resource.data.course)
+        && request.resource.data.done is bool;
+      allow update: if contracted() && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'schoolId', 'tenantId', 'course', 'lessonId', 'done', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.lessonId == resource.data.lessonId
+        && request.resource.data.course == resource.data.course
+        && request.resource.data.done is bool;
       allow delete: if false;
     }
 
     match /works/{workId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
-        || (resource.data.visibility == 'school' && resource.data.schoolId == schoolId()));
-      allow create: if contracted() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.schoolId == schoolId();
-      allow update, delete: if contracted() && resource.data.uid == request.auth.uid;
+        || (resource.data.visibility == 'school' && ownSchool(resource.data)));
+      allow create: if contracted()
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'schoolId', 'title', 'course', 'lessonId', 'code',
+           'visibility', 'createdAt', 'updatedAt', 'id'])
+        && request.resource.data.uid == request.auth.uid
+        && ownSchool(request.resource.data)
+        && request.resource.data.course in ['web', 'python']
+        && request.resource.data.visibility in ['private', 'school']
+        && isStr(request.resource.data.title, 200)
+        && isStr(request.resource.data.code, 100000);
+      allow update: if contracted() && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'schoolId', 'title', 'course', 'lessonId', 'code',
+           'visibility', 'createdAt', 'updatedAt', 'id'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.course == resource.data.course
+        && request.resource.data.lessonId == resource.data.lessonId
+        && request.resource.data.visibility in ['private', 'school']
+        && isStr(request.resource.data.title, 200)
+        && isStr(request.resource.data.code, 100000);
+      allow delete: if contracted() && resource.data.uid == request.auth.uid;
     }
 
     match /assignments/{assignmentId} {
-      allow read: if contracted() && resource.data.schoolId == schoolId();
-      allow create, update: if contracted() && isTeacher()
-        && request.resource.data.schoolId == schoolId();
-      allow delete: if contracted() && isTeacher()
-        && resource.data.schoolId == schoolId();
+      allow read: if contracted() && ownSchool(resource.data);
+      allow create: if contracted() && isTeacher()
+        && request.resource.data.keys().hasOnly(
+          ['schoolId', 'tenantId', 'classId', 'title', 'course',
+           'lessonFrom', 'lessonTo', 'dueDate', 'createdBy', 'createdAt'])
+        && ownSchool(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.course in ['web', 'python']
+        && isStr(request.resource.data.classId, 100)
+        && request.resource.data.classId.size() > 0
+        && isStr(request.resource.data.title, 200)
+        && request.resource.data.title.size() > 0
+        && (request.resource.data.lessonFrom == null
+          || isNum(request.resource.data.lessonFrom, 1, 100))
+        && (request.resource.data.lessonTo == null
+          || isNum(request.resource.data.lessonTo, 1, 100))
+        && (request.resource.data.lessonFrom == null
+          || request.resource.data.lessonTo == null
+          || request.resource.data.lessonFrom <= request.resource.data.lessonTo);
+      allow update: if contracted() && isTeacher() && ownSchool(resource.data)
+        && request.resource.data.keys().hasOnly(
+          ['schoolId', 'tenantId', 'classId', 'title', 'course',
+           'lessonFrom', 'lessonTo', 'dueDate', 'createdBy', 'createdAt'])
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.course in ['web', 'python']
+        && isStr(request.resource.data.title, 200)
+        && request.resource.data.title.size() > 0;
+      allow delete: if contracted() && isTeacher() && ownSchool(resource.data);
     }
 
     match /submissions/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
-        || (isTeacher() && resource.data.schoolId == schoolId()));
-      allow create: if contracted() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.schoolId == schoolId()
-        && !('teacherComment' in request.resource.data);
+        || (isTeacher() && ownSchool(resource.data)));
+      allow create: if contracted()
+        && request.resource.data.keys().hasOnly(
+          ['assignmentId', 'uid', 'schoolId', 'status', 'code', 'updatedAt'])
+        && docId == request.resource.data.assignmentId + '_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && ownSchool(request.resource.data)
+        && request.resource.data.status in ['draft', 'submitted']
+        && isStr(request.resource.data.code, 100000);
       allow update: if contracted() && (
         (resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(
+            ['assignmentId', 'uid', 'schoolId', 'status', 'code', 'updatedAt', 'teacherComment'])
+          && request.resource.data.assignmentId == resource.data.assignmentId
           && request.resource.data.uid == resource.data.uid
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherComment']))
-        || (isTeacher() && resource.data.schoolId == schoolId()
-          && request.resource.data.uid == resource.data.uid)
+          && request.resource.data.schoolId == resource.data.schoolId
+          && request.resource.data.status in ['draft', 'submitted']
+          && isStr(request.resource.data.code, 100000)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['teacherComment', 'assignmentId', 'uid', 'schoolId']))
+        || (isTeacher() && ownSchool(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['teacherComment', 'updatedAt'])
+          && isStr(request.resource.data.teacherComment, 2000))
       );
       allow delete: if false;
     }
 
     match /typingResults/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
-        || (isTeacher() && resource.data.schoolId == schoolId()));
-      allow create: if contracted() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.schoolId == schoolId();
+        || (isTeacher() && ownSchool(resource.data)));
+      allow create: if contracted()
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'schoolId', 'total', 'correct', 'miss',
+           'accuracy', 'speed', 'rank', 'createdAt'])
+        && docId.matches(request.auth.uid + '_[0-9]+')
+        && request.resource.data.uid == request.auth.uid
+        && ownSchool(request.resource.data)
+        && isNum(request.resource.data.total, 0, 100000)
+        && isNum(request.resource.data.correct, 0, 100000)
+        && isNum(request.resource.data.miss, 0, 100000)
+        && request.resource.data.correct + request.resource.data.miss
+          == request.resource.data.total
+        && isNum(request.resource.data.accuracy, 0, 100)
+        && isNum(request.resource.data.speed, 0, 100000)
+        && request.resource.data.rank in ['S', 'A', 'B', 'C', 'D', 'E'];
       allow update, delete: if false;
     }
+
     match /quizResults/{docId} {
       allow read: if contracted() && (resource.data.uid == request.auth.uid
-        || (isTeacher() && resource.data.schoolId == schoolId()));
-      allow create, update: if contracted() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.schoolId == schoolId();
+        || (isTeacher() && ownSchool(resource.data)));
+      allow create: if contracted()
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'schoolId', 'lessonId', 'course', 'correct', 'updatedAt'])
+        && docId == request.auth.uid + '_' + request.resource.data.lessonId
+        && request.resource.data.uid == request.auth.uid
+        && ownSchool(request.resource.data)
+        && lessonOk(request.resource.data.lessonId, request.resource.data.course)
+        && request.resource.data.correct is bool;
+      allow update: if contracted() && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'schoolId', 'lessonId', 'course', 'correct', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.lessonId == resource.data.lessonId
+        && request.resource.data.course == resource.data.course
+        && request.resource.data.correct is bool;
       allow delete: if false;
     }
 

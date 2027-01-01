@@ -10,20 +10,19 @@
 ## 決定事項（2026-12-28）
 - 名前: GakuCode
 - 見た目: 落ち着いた画面。スモールステップ、対話形式、例→やってみよう、復習、タイピング併設。教材はオリジナル
-- ログイン: Google と Microsoft
-- Auth: GakuBoard の Firebase Auth を流用する（同じアカウント・UID）
-  - GakuBoard 実装: `GoogleAuthProvider` と `OAuthProvider('microsoft.com')` で `signInWithPopup`
+- ログイン画面は置かない。GakuBoardのメニューから開くと自動で入れる
+- Auth: GakuBoard のアカウントを流用する（同じUID）
 - DB保存: GakuCode 側の DB（Firebase 別プロジェクトの Firestore）。GakuBoard の Firestore には保存しない
 
 ## Auth と DB のつなぎ方（重要）
 Firebase の UID をクライアントからそのまま別プロジェクトに送ると偽装できるため、本番では次の形にする。
 
-1. ブラウザ: GakuBoard の Firebase Auth で Google / Microsoft ログイン
-2. ブラウザ: Firebase ID トークンを取得
-3. サーバー（Cloudflare Workers）: ID トークンを検証（署名・aud・exp）
-4. サーバー: 契約確認のうえ、GakuCode プロジェクト用カスタムトークンを発行（クレーム: tenantId/schoolId/role/契約）
+1. GakuBoard のメニューから、短い有効期限の起動トークン付きで開く
+2. サーバー（Cloudflare Workers）: 起動トークンと所属・契約を確認する
+3. サーバー: 確認できた場合のみ、GakuCode 用カスタムトークンを発行する
+4. ブラウザ: そのまま学習画面に入る（追加のログイン入力はない）
 
-実装済み: `js/auth.js`（ログイン→トークン交換→カスタムトークン）、`js/db.js`
+実装済み: `js/auth.js`（起動トークン→自動ログイン）、`js/db.js`
 （Firestore: 進捗・作品・タイピング・確認問題・課題・提出）、`workers/token-exchange.js`
 （IDトークン検証＋契約確認＋カスタムトークン発行。GAS のクォータ回避のため Workers）。
 設定3点（下記）が揃うと本番モードになり、デモ表示は出ない。
@@ -49,12 +48,13 @@ Firebase の UID をクライアントからそのまま別プロジェクトに
    - `gakuboardFirebase` / `gakucodeFirebase` / `tokenExchangeUrl` の3点
 5. GakuBoard のメニュー／アプリ追加から GakuCode を開けるようにする
    （起動トークン付き `#launch=<token>` 推奨。リファラー判定のみでも入口は通る）
-6. 動作確認: 契約校アカウントでログイン→進捗・作品が Firestore に保存されること、
-   契約 OFF の学校で「契約が必要です」になること、直接アクセスでゲート画面になること
+6. 動作確認: 契約校アカウントで GakuBoard から開いて自動ログイン→進捗・作品が保存されること、
+   契約 OFF の学校では入れないこと、直接アクセスでゲート画面になること
 
-## 画面（11）
-1 ログイン / 2 生徒ホーム / 3 コース詳細 / 4 レッスン / 5 確認問題 / 6 タイピング /
-7 マイ作品 / 8 先生ホーム・進捗 / 9 課題配信 / 10 生徒詳細 / 11 学校管理
+## 画面
+はじめに（案内のみ）/ 生徒ホーム / コース詳細 / レッスン / 確認問題 / タイピング /
+マイ作品 / 課題（生徒の提出） / クラス進捗 / 課題配信（提出確認・コメント） /
+生徒詳細 / 学習記録 / 学校管理
 
 ## ローカル確認
 静的ファイルのみ。`index.html` をブラウザで開くか、任意の静的サーバーで配信する。

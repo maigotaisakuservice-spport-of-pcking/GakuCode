@@ -1,4 +1,3 @@
-// データアクセスの可否はサーバー側のルールで強制する。
 (function () {
   var PROGRESS_KEY = "gakucode-progress-v1";
   var WORKS_KEY = "gakucode-works-v1";
@@ -7,7 +6,7 @@
   var ASSIGN_KEY = "gakucode-assignments-v1";
   var SUBMIT_KEY = "gakucode-submissions-v1";
 
-  var progressCache = loadLocal(PROGRESS_KEY);
+  var progressCache = {};
 
   function loadLocal(key) {
     try { return JSON.parse(localStorage.getItem(key)) || (key === PROGRESS_KEY ? {} : []); }
@@ -52,6 +51,7 @@
   }
 
   function setLessonDone(lessonId) {
+    var before = progressCache[lessonId];
     progressCache[lessonId] = { done: true, at: nowIso() };
     if (!isProduction()) {
       saveLocal(PROGRESS_KEY, progressCache);
@@ -67,7 +67,10 @@
         done: true,
         updatedAt: nowIso()
       }, { merge: true });
-    }).then(function () { return progressCache; });
+    }).then(function () { return progressCache; }).catch(function (e) {
+      if (before) progressCache[lessonId] = before; else delete progressCache[lessonId];
+      throw e;
+    });
   }
 
   function listSchoolProgress() {
@@ -109,9 +112,8 @@
     }
     return firestore().then(function (db) {
       if (work.id) {
-        record.id = work.id;
         return db.collection("works").doc(work.id).set(record, { merge: true })
-          .then(function () { return record; });
+          .then(function () { record.id = work.id; return record; });
       }
       record.createdAt = record.updatedAt;
       return db.collection("works").add(record).then(function (ref) {
@@ -263,11 +265,53 @@
   }
 
   function setTeacherComment(assignmentId, studentUid, comment) {
-    if (!isProduction()) return Promise.resolve();
+    if (!isProduction()) {
+      var rows = loadLocal(SUBMIT_KEY);
+      rows.forEach(function (r) {
+        if (r.assignmentId === assignmentId) { r.teacherComment = comment; r.updatedAt = nowIso(); }
+      });
+      saveLocal(SUBMIT_KEY, rows);
+      return Promise.resolve();
+    }
     return firestore().then(function (db) {
       return db.collection("submissions").doc(assignmentId + "_" + studentUid)
         .set({ teacherComment: comment, updatedAt: nowIso() }, { merge: true });
     });
+  }
+
+
+  function listMySubmissions() {
+    if (!isProduction()) return Promise.resolve(loadLocal(SUBMIT_KEY));
+    return firestore().then(function (db) {
+      return db.collection("submissions").where("uid", "==", uid()).get();
+    }).then(function (snap) {
+      var rows = [];
+      snap.forEach(function (doc) { rows.push(doc.data()); });
+      return rows;
+    });
+  }
+
+  function listTypingResultsFor(targetUid) {
+    if (!isProduction()) return Promise.resolve([]);
+    return firestore().then(function (db) {
+      return db.collection("typingResults").where("uid", "==", targetUid).get();
+    }).then(function (snap) {
+      var rows = [];
+      snap.forEach(function (doc) { rows.push(doc.data()); });
+      rows.sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+      return rows;
+    });
+  }
+
+  function listSchoolProfiles() {
+    if (!isProduction()) return Promise.resolve([]);
+    return firestore().then(function (db) {
+      return db.collection("profiles").where("schoolId", "==", schoolId()).get();
+    }).then(function (snap) {
+      var rows = [];
+      snap.forEach(function (doc) { var d = doc.data(); d.uid = doc.id; rows.push(d); });
+      return rows;
+    }).catch(function () { return []; });
   }
 
   window.GakuCodeDB = {
@@ -287,6 +331,9 @@
     listAssignments: listAssignments,
     saveSubmission: saveSubmission,
     listSubmissions: listSubmissions,
+    listMySubmissions: listMySubmissions,
+    listTypingResultsFor: listTypingResultsFor,
+    listSchoolProfiles: listSchoolProfiles,
     setTeacherComment: setTeacherComment
   };
 })();

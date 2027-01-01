@@ -67,8 +67,11 @@ export default {
     } catch (err) {
       const status = err && err.code === "invalid-token" ? 401
         : err && err.code === "invalid-launch" ? 403 : 500;
+      var safe = status === 500
+        ? "認証サーバーでエラーが発生しました。時間をおいて再度お試しください。"
+        : String((err && err.message) || "認証に失敗しました。");
       return json(
-        { ok: false, error: (err && err.code) || "server-error", message: String((err && err.message) || err) },
+        { ok: false, error: status === 500 ? "server-error" : ((err && err.code) || "error"), message: safe },
         status, origin
       );
     }
@@ -155,6 +158,9 @@ async function verifyLaunchToken(token, secret, uid) {
   if (Number(payload.exp) * 1000 < Date.now()) {
     throw codedError("invalid-launch", "起動トークンの有効期限が切れています。GakuBoard から開き直してください。");
   }
+  if (Number(payload.exp) * 1000 > Date.now() + 10 * 60 * 1000) {
+    throw codedError("invalid-launch", "起動トークンが無効です。GakuBoard から開き直してください。");
+  }
   return payload;
 }
 
@@ -195,7 +201,7 @@ async function firestoreGet(accessToken, projectId, path) {
     { headers: { Authorization: "Bearer " + accessToken } }
   );
   if (res.status === 404) return null;
-  if (!res.ok) throw codedError("firestore-error", "GakuBoard データの読み取りに失敗しました（" + res.status + "）。");
+  if (!res.ok) throw codedError("firestore-error", "データの読み取りに失敗しました。");
   return res.json();
 }
 
@@ -283,7 +289,7 @@ function pemToDer(pem) {
 }
 
 function requireEnv(env, name) {
-  if (!env[name]) throw codedError("config-missing", "環境変数 " + name + " が未設定です。");
+  if (!env[name]) throw codedError("config-missing", "サーバー設定が未完了です。");
   return env[name];
 }
 function codedError(code, message) {

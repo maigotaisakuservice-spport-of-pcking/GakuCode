@@ -85,6 +85,12 @@
   function exchangeAndSignIn(fb, idToken) {
     return exchangeToken(idToken).then(function (data) {
       return fb.codeAuth.signInWithCustomToken(data.customToken).then(function (codeCred) {
+        try { sessionStorage.removeItem("gakucode-launch"); } catch (e) {}
+    try {
+      ["gakucode-progress-v1", "gakucode-works-v1", "gakucode-typing-v1",
+       "gakucode-quiz-v1", "gakucode-assignments-v1", "gakucode-submissions-v1"]
+        .forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
         return sessionFromCodeUser(codeCred.user, data.claims);
       });
     });
@@ -117,6 +123,15 @@
   function restore() {
     if (!configured) return Promise.resolve(null);
     return initFirebase().then(function (fb) {
+      if (launchToken()) {
+        return exchangeAndSignIn(fb, "").catch(function (e) {
+          if (e && (e.code === "no-contract" || e.code === "invalid-launch")) {
+            session = null;
+            return fb.codeAuth.signOut().catch(function () {}).then(function () { return null; });
+          }
+          return null;
+        });
+      }
       return new Promise(function (resolve) {
         var unsub = fb.codeAuth.onAuthStateChanged(function (user) {
           unsub();
@@ -126,9 +141,6 @@
             resolve(sessionFromCodeUser(user, r.claims));
           }).catch(function () { resolve(null); });
         });
-      }).then(function (sess) {
-        if (sess || !launchToken()) return sess;
-        return exchangeAndSignIn(fb, "").catch(function () { return null; });
       });
     }).catch(function () { return null; });
   }
@@ -136,6 +148,11 @@
   function signOut() {
     session = null;
     try { sessionStorage.removeItem("gakucode-launch"); } catch (e) {}
+    try {
+      ["gakucode-progress-v1", "gakucode-works-v1", "gakucode-typing-v1",
+       "gakucode-quiz-v1", "gakucode-assignments-v1", "gakucode-submissions-v1"]
+        .forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
     if (!configured) return Promise.resolve();
     return initFirebase().then(function (fb) {
       return Promise.all([
