@@ -84,13 +84,19 @@
 
   function getProgress() { return progressCache; }
   function isDone(lessonId) { return !!(progressCache[lessonId] && progressCache[lessonId].done); }
+  var migratedOwn = false;
+  function migrateOwn() {
+    if (migratedOwn || !isProduction()) return Promise.resolve();
+    migratedOwn = true;
+    return judge("/judge/migrate-own", {}).catch(function () { migratedOwn = false; });
+  }
   function loadProgress() {
     if (!isProduction()) {
       progressCache = loadLocal(key("progress"));
       return Promise.resolve(progressCache);
     }
     progressCache = {};
-    return firestore().then(function (db) {
+    return migrateOwn().then(function () { return firestore(); }).then(function (db) {
       return db.collection("progress").where("uid", "==", uid()).limit(200).get();
     }).then(function (snap) {
       var map = {};
@@ -131,6 +137,7 @@
       for (var i = 0; i < ids.length; i += 10) {
         queries.push(db.collection("progress")
           .where("classIds", "array-contains-any", ids.slice(i, i + 10))
+          .where("schoolId", "==", schoolId())
           .where("tenantId", "==", claims().tenantId || "").limit(5000).get());
       }
       if (!queries.length) return [];
@@ -173,6 +180,7 @@
     }
     return firestore().then(function (db) {
       if (work.id) {
+        record.createdAt = work.createdAt || record.updatedAt;
         return db.collection("works").doc(work.id).set(record, { merge: true })
           .then(function () { record.id = work.id; return record; });
       }
@@ -322,15 +330,20 @@
       var role = claims().role;
       var queries = [];
       if (role === "school_admin" || role === "tenant_admin") {
-        queries.push(db.collection("assignments").where("schoolId", "==", schoolId()).limit(200).get());
+        queries.push(db.collection("assignments").where("schoolId", "==", schoolId())
+          .where("tenantId", "==", claims().tenantId || "").limit(200).get());
       } else {
         var ids = (classIds || []).slice(0, 30);
         for (var i = 0; i < ids.length; i += 10) {
           queries.push(db.collection("assignments")
-            .where("classId", "in", ids.slice(i, i + 10)).limit(200).get());
+            .where("classId", "in", ids.slice(i, i + 10))
+            .where("schoolId", "==", schoolId())
+            .where("tenantId", "==", claims().tenantId || "").limit(200).get());
         }
         if (role === "teacher") {
-          queries.push(db.collection("assignments").where("createdBy", "==", uid()).limit(200).get());
+          queries.push(db.collection("assignments").where("createdBy", "==", uid())
+            .where("schoolId", "==", schoolId())
+            .where("tenantId", "==", claims().tenantId || "").limit(200).get());
         }
       }
       if (!queries.length) return [];
@@ -379,9 +392,10 @@
       }).slice(0, 500));
     }
     return firestore().then(function (db) {
-      var q = db.collection("submissions");
+      var q = db.collection("submissions")
+        .where("schoolId", "==", schoolId())
+        .where("tenantId", "==", claims().tenantId || "");
       if (assignmentId) q = q.where("assignmentId", "==", assignmentId);
-      else q = q.where("schoolId", "==", schoolId());
       return q.limit(500).get();
     }).then(rowsOf);
   }
@@ -423,6 +437,7 @@
       for (var i = 0; i < ids.length; i += 10) {
         queries.push(db.collection("profiles")
           .where("classIds", "array-contains-any", ids.slice(i, i + 10))
+          .where("schoolId", "==", schoolId())
           .where("tenantId", "==", claims().tenantId || "").limit(1000).get());
       }
       if (!queries.length) return { forEach: function () {} };
@@ -450,7 +465,7 @@
       role: c.role,
       classIds: myClassIds(),
       displayName: String(s.displayName || "").slice(0, 100),
-      email: String(s.email || "").slice(0, 200),
+      email: String(c.email || "").slice(0, 200),
       updatedAt: nowIso()
     };
     return firestore().then(function (db) {

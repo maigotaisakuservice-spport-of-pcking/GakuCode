@@ -97,10 +97,22 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow read: if contracted() && (request.auth.uid == uid
         || teacherScoped(resource.data));
-      allow create, update: if contracted() && request.auth.uid == uid
+      allow create: if contracted() && request.auth.uid == uid
         && request.resource.data.keys().hasAll(
           ['role', 'schoolId', 'tenantId', 'classIds', 'displayName', 'email', 'updatedAt'])
         && request.resource.data.keys().hasOnly(
+          ['role', 'schoolId', 'tenantId', 'classIds', 'displayName', 'email', 'updatedAt'])
+        && request.resource.data.role == role()
+        && request.resource.data.schoolId == schoolId()
+        && request.resource.data.tenantId == tenantId()
+        && request.resource.data.classIds == myClasses()
+        && request.resource.data.email == token().get('email', '')
+        && isStr(request.resource.data.displayName, 100)
+        && timeOk(request.resource.data.updatedAt);
+      allow update: if contracted() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(
+          ['role', 'schoolId', 'tenantId', 'classIds', 'displayName', 'email', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
           ['role', 'schoolId', 'tenantId', 'classIds', 'displayName', 'email', 'updatedAt'])
         && request.resource.data.role == role()
         && request.resource.data.schoolId == schoolId()
@@ -113,13 +125,14 @@ service cloud.firestore {
     }
 
     match /progress/{docId} {
-      allow read: if contracted() && ownTenant(resource.data)
-        && (resource.data.uid == request.auth.uid || teacherScoped(resource.data));
+      allow read: if contracted()
+        && (resource.data.uid == request.auth.uid
+          || (ownTenant(resource.data) && teacherScoped(resource.data)));
       allow create, update, delete: if false;
     }
 
     match /works/{workId} {
-      allow read: if contracted() && ownTenant(resource.data) && resource.data.uid == request.auth.uid;
+      allow read: if contracted() && resource.data.uid == request.auth.uid;
       allow create: if contracted()
         && workId.matches('^[A-Za-z0-9]{20}$')
         && request.resource.data.keys().hasAll(
@@ -143,16 +156,22 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(
           ['uid', 'schoolId', 'tenantId', 'title', 'course', 'lessonId', 'code',
            'visibility', 'createdAt', 'updatedAt'])
-        && request.resource.data.keys().hasOnly(
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
           ['uid', 'schoolId', 'tenantId', 'title', 'course', 'lessonId', 'code',
            'visibility', 'createdAt', 'updatedAt', 'id'])
         && (!('id' in request.resource.data) || request.resource.data.id == workId)
         && request.resource.data.uid == resource.data.uid
-        && request.resource.data.schoolId == resource.data.schoolId
-        && request.resource.data.tenantId == resource.data.tenantId
-        && request.resource.data.course == resource.data.course
-        && request.resource.data.lessonId == resource.data.lessonId
-        && request.resource.data.createdAt == resource.data.createdAt
+        && ownSchoolTenant(request.resource.data)
+        && (!('schoolId' in resource.data)
+          || request.resource.data.schoolId == resource.data.schoolId)
+        && (!('tenantId' in resource.data)
+          || request.resource.data.tenantId == resource.data.tenantId)
+        && (!('course' in resource.data)
+          || request.resource.data.course == resource.data.course)
+        && (!('lessonId' in resource.data)
+          || request.resource.data.lessonId == resource.data.lessonId)
+        && (!('createdAt' in resource.data)
+          || request.resource.data.createdAt == resource.data.createdAt)
         && request.resource.data.visibility == 'private'
         && isNonBlank(request.resource.data.title, 200)
         && isStr(request.resource.data.code, 100000)
@@ -177,9 +196,9 @@ service cloud.firestore {
     }
 
     match /submissions/{docId} {
-      allow read: if contracted() && ownTenant(resource.data) && (
+      allow read: if contracted() && (
         resource.data.uid == request.auth.uid
-        || (ownSchool(resource.data) && isTeacher()
+        || (ownSchoolTenant(resource.data) && isTeacher()
           && exists(assignmentPath(resource.data.assignmentId))
           && canManageAssignment(assignmentData(resource.data.assignmentId))));
       allow create: if contracted() && role() == 'student'
@@ -200,16 +219,19 @@ service cloud.firestore {
         && (assignmentData(request.resource.data.assignmentId).dueDate == ''
           || request.time <= timestamp(
             assignmentData(request.resource.data.assignmentId).dueDate + 'T14:59:59Z'));
-      allow update: if contracted() && ownSchoolTenant(resource.data) && (
+      allow update: if contracted() && (
         (role() == 'student' && resource.data.uid == request.auth.uid
+          && ownSchoolTenant(request.resource.data)
           && request.resource.data.keys().hasAll(
             ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt'])
-          && request.resource.data.keys().hasOnly(
-            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt', 'teacherComment'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt'])
           && request.resource.data.assignmentId == resource.data.assignmentId
           && request.resource.data.uid == resource.data.uid
-          && request.resource.data.schoolId == resource.data.schoolId
-          && request.resource.data.tenantId == resource.data.tenantId
+          && (!('schoolId' in resource.data)
+            || request.resource.data.schoolId == resource.data.schoolId)
+          && (!('tenantId' in resource.data)
+            || request.resource.data.tenantId == resource.data.tenantId)
           && request.resource.data.status in ['draft', 'submitted']
           && isNonBlank(request.resource.data.code, 100000)
           && timeOk(request.resource.data.updatedAt)
@@ -221,7 +243,7 @@ service cloud.firestore {
           && (assignmentData(resource.data.assignmentId).dueDate == ''
             || request.time <= timestamp(
               assignmentData(resource.data.assignmentId).dueDate + 'T14:59:59Z')))
-        || (isTeacher()
+        || (isTeacher() && ownSchoolTenant(resource.data)
           && request.resource.data.keys().hasOnly(
             ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt', 'teacherComment'])
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -235,14 +257,16 @@ service cloud.firestore {
     }
 
     match /typingResults/{docId} {
-      allow read: if contracted() && ownTenant(resource.data)
-        && (resource.data.uid == request.auth.uid || teacherScoped(resource.data));
+      allow read: if contracted()
+        && (resource.data.uid == request.auth.uid
+          || (ownTenant(resource.data) && teacherScoped(resource.data)));
       allow create, update, delete: if false;
     }
 
     match /quizResults/{docId} {
-      allow read: if contracted() && ownTenant(resource.data)
-        && (resource.data.uid == request.auth.uid || teacherScoped(resource.data));
+      allow read: if contracted()
+        && (resource.data.uid == request.auth.uid
+          || (ownTenant(resource.data) && teacherScoped(resource.data)));
       allow create, update, delete: if false;
     }
 

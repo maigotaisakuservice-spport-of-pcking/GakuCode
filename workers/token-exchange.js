@@ -46,7 +46,8 @@ export default {
         return json({ ok: false, error: "invalid-request", message: "認証に失敗しました。" }, 400, origin);
       }
       const pathname = new URL(request.url).pathname;
-      if (pathname === "/judge/progress" || pathname === "/judge/quiz" || pathname === "/judge/typing") {
+      if (pathname === "/judge/progress" || pathname === "/judge/quiz" || pathname === "/judge/typing"
+        || pathname === "/judge/migrate-own") {
         return await handleJudge(pathname, request, body, env, origin);
       }
       if (!body.idToken && !body.launchToken) {
@@ -287,7 +288,10 @@ async function firestoreGet(accessToken, projectId, path) {
     { headers: { Authorization: "Bearer " + accessToken } }
   );
   if (res.status === 404) return null;
-  if (!res.ok) throw codedError("firestore-error", "unavailable");
+  if (!res.ok) {
+    console.error("firestore get failed", res.status, path.split("/")[0]);
+    throw codedError("firestore-error", "unavailable");
+  }
   return res.json();
 }
 
@@ -385,7 +389,10 @@ async function fsWrite(env, accessToken, path, record) {
     { method: "PATCH", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
       body: JSON.stringify({ fields }) }
   );
-  if (!res.ok) throw codedError("firestore-error", "unavailable");
+  if (!res.ok) {
+    console.error("firestore write failed", res.status, path.split("/")[0]);
+    throw codedError("firestore-error", "unavailable");
+  }
 }
 async function fsGetCode(env, accessToken, path) {
   return firestoreGet(accessToken, requireEnv(env, "GAKUCODE_PROJECT_ID"), path);
@@ -464,6 +471,26 @@ async function handleJudge(pathname, request, body, env, origin) {
   const nowIso = new Date().toISOString();
   const base = { uid: claims.sub, schoolId: claims.schoolId, tenantId: claims.tenantId,
     classIds: claims.classIds };
+  if (pathname === "/judge/migrate-own") {
+    let patched = 0;
+    for (const collection of ["progress", "quizResults", "typingResults", "works", "submissions"]) {
+      const docs = await fsQueryCode(env, accessToken, collection, "uid", claims.sub, 200);
+      for (const doc of docs) {
+        const f = doc.fields || {};
+        const patch = {};
+        if (!f.tenantId || f.tenantId.stringValue !== claims.tenantId) patch.tenantId = claims.tenantId;
+        if (!f.schoolId || f.schoolId.stringValue !== claims.schoolId) patch.schoolId = claims.schoolId;
+        if (collection !== "works" && collection !== "submissions"
+          && (!f.classIds || !f.classIds.arrayValue)) patch.classIds = claims.classIds;
+        if (Object.keys(patch).length) {
+          await fsWrite(env, accessToken,
+            collection + "/" + doc.name.split("/").pop(), patch);
+          patched += 1;
+        }
+      }
+    }
+    return json({ ok: true, patched }, 200, origin);
+  }
   if (pathname === "/judge/progress" || pathname === "/judge/quiz") {
     const lesson = LESSON_CHECKS[body.lessonId];
     if (!lesson) return json({ ok: false, error: "invalid-lesson" }, 400, origin);

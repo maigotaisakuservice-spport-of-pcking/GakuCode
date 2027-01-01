@@ -37,8 +37,10 @@ npx wrangler secret put LAUNCH_SECRET               # 起動トークン検証�
 
 サービスアカウントの権限:
 
-- GakuBoard 側: 必要なコレクションの読み取りだけに絞る。プロジェクト全体の読み取り権限は避ける
-- GakuCode 側: カスタムトークン署名に必要な最小限に絞る
+- GakuBoard 側: `roles/datastore.viewer`（プロフィール・契約の読み取り）
+- GakuCode 側: `roles/firebaseauth.admin` に加えて **`roles/datastore.user` が必須**。
+  判定（進捗・確認問題・タイピング）と既存ドキュメント移行の書き込みに使う。
+  datastore 権限がないとログインはできても保存だけが失敗する
 - 鍵は定期的に入れ替え、侵害が疑われる場合は失効して再発行し、影響範囲を確認する
 
 秘密鍵は PEM 全文を貼り付けます（`\n` エスケープ形式でも可）。
