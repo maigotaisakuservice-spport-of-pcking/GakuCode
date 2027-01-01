@@ -125,31 +125,21 @@
       throw e;
     });
   }
+  var teacherOverviewCache = null, teacherOverviewAt = 0;
+  function teacherOverview() {
+    if (!teacherOverviewCache || Date.now() - teacherOverviewAt > 10000) {
+      teacherOverviewAt = Date.now();
+      teacherOverviewCache = judge("/teacher/overview", {}).catch(function (e) {
+        teacherOverviewCache = null;
+        throw e;
+      });
+    }
+    return teacherOverviewCache;
+  }
   function listSchoolProgress() {
     if (!isProduction()) return Promise.resolve(null);
-    return firestore().then(function (db) {
-      var role = claims().role;
-      if (role === "school_admin" || role === "tenant_admin") {
-        return db.collection("progress").where("schoolId", "==", schoolId())
-          .where("tenantId", "==", claims().tenantId || "").limit(5000).get().then(rowsOf);
-      }
-      var ids = myClassIds().slice(0, 30), queries = [];
-      for (var i = 0; i < ids.length; i += 10) {
-        queries.push(db.collection("progress")
-          .where("classIds", "array-contains-any", ids.slice(i, i + 10))
-          .where("schoolId", "==", schoolId())
-          .where("tenantId", "==", claims().tenantId || "").limit(5000).get());
-      }
-      if (!queries.length) return [];
-      return Promise.all(queries).then(function (snaps) {
-        var seen = {}, rows = [];
-        snaps.forEach(function (snap) {
-          rowsOf(snap).forEach(function (r) {
-            if (r.schoolId === schoolId() && !seen[r.id]) { seen[r.id] = 1; rows.push(r); }
-          });
-        });
-        return rows;
-      });
+    return teacherOverview().then(function (data) {
+      return Array.isArray(data.progress) ? data.progress : [];
     });
   }
 
@@ -224,6 +214,11 @@
     if (!isProduction()) {
       if (targetUid && targetUid !== uid()) return Promise.resolve([]);
       return Promise.resolve(loadLocal(key("typing")).slice(0, 50));
+    }
+    if (targetUid !== uid()) {
+      return judge("/teacher/student-typing", { uid: targetUid }).then(function (data) {
+        return Array.isArray(data.rows) ? data.rows : [];
+      });
     }
     return firestore().then(function (db) {
       return db.collection("typingResults").where("uid", "==", targetUid).limit(200).get();
@@ -427,33 +422,8 @@
   }
   function listSchoolProfiles() {
     if (!isProduction()) return Promise.resolve([]);
-    return firestore().then(function (db) {
-      var role = claims().role;
-      if (role === "school_admin" || role === "tenant_admin") {
-        return db.collection("profiles").where("schoolId", "==", schoolId())
-          .where("tenantId", "==", claims().tenantId || "").limit(1000).get();
-      }
-      var ids = myClassIds().slice(0, 30), queries = [];
-      for (var i = 0; i < ids.length; i += 10) {
-        queries.push(db.collection("profiles")
-          .where("classIds", "array-contains-any", ids.slice(i, i + 10))
-          .where("schoolId", "==", schoolId())
-          .where("tenantId", "==", claims().tenantId || "").limit(1000).get());
-      }
-      if (!queries.length) return { forEach: function () {} };
-      return Promise.all(queries).then(function (snaps) {
-        var seen = {}, rows = [];
-        snaps.forEach(function (snap) {
-          rowsOf(snap).forEach(function (r) {
-            if (r.schoolId === schoolId() && !seen[r.id]) { seen[r.id] = 1; rows.push(r); }
-          });
-        });
-        return { forEach: function (fn) {
-          rows.forEach(function (r) { fn({ id: r.id, data: function () { return r; } }); });
-        } };
-      });
-    }).then(function (snap) {
-      return rowsOf(snap).map(function (d) { d.uid = d.id; return d; });
+    return teacherOverview().then(function (data) {
+      return Array.isArray(data.profiles) ? data.profiles : [];
     }).catch(function () { return []; });
   }
   function ensureProfile() {

@@ -76,6 +76,15 @@ npx wrangler secret put LAUNCH_SECRET               # 起動トークン検証�
   バインディングがない場合は入場自体を拒否する（fail-closed）。失効リストKVも同様に必須。
   共有ストレージは結果整合性のため、同時利用の完全な排他にはなりません
 
+## 4.5 先生用取得（クラス進捗・生徒詳細）
+
+`POST /teacher/overview` と `POST /teacher/student-typing` は、先生・学校管理者・
+テナント管理者だけが使えます。範囲はリクエスト本文ではなく検証済みクレーム
+（tenantId / schoolId / classIds / role）だけで決め、先生は担当クラス分、
+管理者は自校分だけを返します。Firestoreへ直接 `array-contains-any` で問い合わせると
+セキュリティルールのクエリ証明が通らず全体が拒否されるため、この経路を使います。
+複合インデックスは不要です（単一条件で取得し、範囲判定はサーバー側）。
+
 ## 5. 動作確認
 
 - Workers URL を GET すると `{"ok":true,"service":"gakucode-token-exchange"}` が返る

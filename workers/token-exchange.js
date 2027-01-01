@@ -13,11 +13,11 @@ let saTokenCache = null;
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(origin) });
-    }
     if (origin && origin !== ALLOWED_ORIGIN) {
       return json({ ok: false, error: "forbidden-origin" }, 403, origin);
+    }
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
     }
     if (request.method === "GET") {
       return json({ ok: true, service: "gakucode-token-exchange" }, 200, origin);
@@ -47,7 +47,8 @@ export default {
       }
       const pathname = new URL(request.url).pathname;
       if (pathname === "/judge/progress" || pathname === "/judge/quiz" || pathname === "/judge/typing"
-        || pathname === "/judge/migrate-own") {
+        || pathname === "/judge/migrate-own"
+        || pathname === "/teacher/overview" || pathname === "/teacher/student-typing") {
         return await handleJudge(pathname, request, body, env, origin);
       }
       if (!body.idToken && !body.launchToken) {
@@ -468,6 +469,9 @@ async function handleJudge(pathname, request, body, env, origin) {
     return json({ ok: false, error: "no-contract" }, 403, origin);
   }
   const accessToken = await getCodeServiceAccountToken(env);
+  if (pathname === "/teacher/overview" || pathname === "/teacher/student-typing") {
+    return await handleTeacher(pathname, body, claims, env, accessToken, origin);
+  }
   const nowIso = new Date().toISOString();
   const base = { uid: claims.sub, schoolId: claims.schoolId, tenantId: claims.tenantId,
     classIds: claims.classIds };
@@ -547,6 +551,59 @@ async function handleJudge(pathname, request, body, env, origin) {
       String((a.fields.createdAt || {}).stringValue || "")));
   for (const extra of sorted.slice(49)) await fsDeleteCode(env, accessToken, extra.name);
   return json({ ok: true }, 200, origin);
+}
+
+function fsDecode(v) {
+  if (!v || typeof v !== "object") return null;
+  if (typeof v.stringValue === "string") return v.stringValue;
+  if (typeof v.booleanValue === "boolean") return v.booleanValue;
+  if (typeof v.integerValue === "string") return Number(v.integerValue);
+  if (typeof v.doubleValue === "number") return v.doubleValue;
+  if (typeof v.timestampValue === "string") return v.timestampValue;
+  if (v.arrayValue && Array.isArray(v.arrayValue.values)) return v.arrayValue.values.map(fsDecode);
+  if ("nullValue" in v) return null;
+  return null;
+}
+function docRow(doc, fields) {
+  const f = doc.fields || {};
+  const row = { id: String(doc.name || "").split("/").pop() };
+  for (const k of fields) if (f[k] !== undefined) row[k] = fsDecode(f[k]);
+  return row;
+}
+async function handleTeacher(pathname, body, claims, env, accessToken, origin) {
+  const isAdmin = claims.role === "school_admin" || claims.role === "tenant_admin";
+  if (claims.role !== "teacher" && !isAdmin) {
+    return json({ ok: false, error: "forbidden" }, 403, origin);
+  }
+  const inScope = (row) => row.schoolId === claims.schoolId
+    && row.tenantId === claims.tenantId
+    && (isAdmin || (Array.isArray(row.classIds)
+      && row.classIds.some((c) => claims.classIds.includes(c))));
+  if (pathname === "/teacher/overview") {
+    const progressDocs = await fsQueryCode(env, accessToken, "progress", "schoolId", claims.schoolId, 5000);
+    const profileDocs = await fsQueryCode(env, accessToken, "profiles", "schoolId", claims.schoolId, 1000);
+    const progress = progressDocs
+      .map((d) => docRow(d, ["uid", "schoolId", "tenantId", "classIds", "course", "lessonId", "done", "updatedAt", "createdAt"]))
+      .filter(inScope);
+    const profiles = profileDocs
+      .map((d) => docRow(d, ["schoolId", "tenantId", "classIds", "role", "displayName"]))
+      .filter(inScope)
+      .map((r) => ({ ...r, uid: r.id }));
+    return json({ ok: true, progress, profiles }, 200, origin);
+  }
+  const targetUid = body && typeof body.uid === "string" ? body.uid : "";
+  if (!isValidId(targetUid)) return json({ ok: false, error: "invalid-request" }, 400, origin);
+  const profileDoc = await fsGetCode(env, accessToken, "profiles/" + targetUid);
+  if (!profileDoc) return json({ ok: false, error: "forbidden" }, 403, origin);
+  const profile = docRow(profileDoc, ["schoolId", "tenantId", "classIds", "role"]);
+  if (!inScope(profile)) return json({ ok: false, error: "forbidden" }, 403, origin);
+  const docs = await fsQueryCode(env, accessToken, "typingResults", "uid", targetUid, 200);
+  const rows = docs
+    .map((d) => docRow(d, ["uid", "schoolId", "tenantId", "classIds", "total", "correct", "miss", "accuracy", "speed", "rank", "createdAt"]))
+    .filter((r) => r.uid === targetUid && r.schoolId === claims.schoolId && r.tenantId === claims.tenantId)
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+    .slice(0, 50);
+  return json({ ok: true, rows }, 200, origin);
 }
 
 export class LaunchGuard {
