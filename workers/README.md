@@ -214,3 +214,39 @@ CSSプロパティ宣言（inline style、その要素に一致するCSSルー�
 コードの実行順序など、
 意図的な回避を完全に防ぐものではないため、進捗・確認問題・タイピングの
 記録は成績に直結させず、学習の目安として扱ってください。
+
+## 7. 権限縮小・鍵ローテーション・監視・監査・バックアップ（運用）
+
+- GakuBoard側SAは読み取り専用OAuthスコープ（`datastore.readonly`）で取得します。
+  IAMはプロジェクト全体の `roles/datastore.viewer` ではなく、対象コレクション
+  （users / tenants / schools / classes）のドキュメント取得だけに絞った
+  カスタムロール（`datastore.entities.get`）＋リソース名条件への移行を推奨します。
+  移行後は交換・契約OFF・クラス名表示を実測してから旧ロールを外してください。
+- GakuCode側SAは判定・課題配信・監査ログの書き込みに
+  `datastore.entities.get/list/create/update/delete` が必要です。
+  カスタムトークン署名は秘密鍵によるローカル署名のため、それだけでは
+  `roles/firebaseauth.admin` は不要です。ただし失効API等を使う場合は別途必要です。
+  権限を外す前に、ログイン・判定保存・課題配信/削除・先生取得を実測してください。
+- 鍵ローテーションは90日ごとを目安に、新しい鍵を作成→`wrangler secret put` で
+  差し替え→Worker再デプロイ→ヘルス/ログイン/保存確認→旧鍵を無効化・削除、の順で
+  行い、実施日と担当を記録します。漏えい疑い時は旧鍵を即時失効し、影響範囲を確認します。
+- 契約OFF後の既存セッション対策として、Firestoreルールは認証から1時間を超えた
+  トークンを拒否します。画面は20分ごとに `/session/refresh` で契約・所属・失効を
+  再確認してからセッションを更新し、契約が無効ならサインアウトします。
+  直接Firestoreへ接続しても、最後の認証から最大1時間で読み書きできなくなります。
+- 課題の作成・更新・削除は `/teacher/assignment-*` 経由のみで、GakuBoard側に
+  クラスが実在し自校・自テナントと一致する場合だけ配信できます
+  （学校管理者でも存在しないクラスへは配信できません）。クライアントの
+  直接書き込みはルールで禁止しています。
+- 重要操作（課題作成・更新・削除）は `auditLogs` コレクションへ記録します
+  （クライアントからは読めません）。Workerの構造化ログと合わせ、
+  Cloudflare側でエラー率・403増加のアラートを設定し、月次で監査ログを確認してください。
+- バックアップは未有効化の場合は運用側で有効化が必要です（課金が前提になる場合があります）。
+  例: `gcloud firestore databases update --database='(default)' --enable-pitr --project=<project>`
+  （PITRは7日）、
+  `gcloud firestore backups schedules create --database='(default)' --recurrence=daily --retention=7d --project=<project>`、
+  週次は `--recurrence=weekly --day-of-week=SUN --retention=14w`。
+  復旧は本番DBを上書きせず、新しいDBへ復元して件数・代表データを確認する訓練を
+  四半期ごとに行い、結果を記録してください。有効化の有無は
+  `gcloud firestore databases describe --database='(default)'` と
+  `gcloud firestore backups schedules list --database='(default)'` で確認します。

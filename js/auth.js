@@ -8,6 +8,7 @@
   var sdkPromise = null;
   var session = null;
   var restoreError = null;
+  var refreshTimer = null;
   var STAGE_TIMEOUT = 10000;
   var PROD_KEYS = ["gakucode-progress-v1", "gakucode-works-v1", "gakucode-typing-v1",
     "gakucode-quiz-v1", "gakucode-assignments-v1", "gakucode-submissions-v1"];
@@ -113,6 +114,35 @@
   function cleanClaimText(v) {
     return (typeof v === "string" && v.indexOf("enc:") !== 0) ? v : "";
   }
+  function scheduleRefresh() {
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(function () {
+      initFirebase().then(function (fb) {
+        if (!fb || !fb.codeAuth.currentUser) return null;
+        return fb.codeAuth.currentUser.getIdToken().then(function (idToken) {
+          return fetch(String(cfg.tokenExchangeUrl || "").replace(/\/$/, "") + "/session/refresh", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+            body: "{}"
+          });
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.status === 403) {
+              session = null;
+              if (refreshTimer) clearInterval(refreshTimer);
+              return fb.codeAuth.signOut().catch(function () {}).then(function () {
+                try { location.reload(); } catch (e) {}
+              });
+            }
+            if (!res.ok || !data.ok || !data.customToken) return null;
+            return fb.codeAuth.signInWithCustomToken(data.customToken).then(function (cred) {
+              sessionFromCodeUser(cred.user, data.claims);
+            });
+          });
+        });
+      }).catch(function () {});
+    }, 20 * 60 * 1000);
+  }
   function sessionFromCodeUser(user, claims) {
     claims = claims || {};
     session = {
@@ -121,6 +151,7 @@
       displayName: cleanClaimText(user.displayName) || cleanClaimText(claims.name),
       claims: claims
     };
+    scheduleRefresh();
     return session;
   }
   function exchangeAndSignIn(fb, idToken) {
@@ -140,7 +171,28 @@
       if (!user) return null;
       return withTimeout(user.getIdTokenResult(), "ログイン状態の確認").then(function (r) {
         if (r.claims.gakucodeContract !== true) return null;
-        return sessionFromCodeUser(user, r.claims);
+        var authTime = Number(r.claims.auth_time || 0) * 1000;
+        if (authTime && Date.now() - authTime < 50 * 60 * 1000) {
+          return sessionFromCodeUser(user, r.claims);
+        }
+        return user.getIdToken().then(function (idToken) {
+          return fetch(String(cfg.tokenExchangeUrl || "").replace(/\/$/, "") + "/session/refresh", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+            body: "{}"
+          });
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (!res.ok || !data.ok || !data.customToken) {
+              var err = new Error(data.message || "契約が確認できませんでした。");
+              err.code = res.status === 403 ? "no-contract" : "exchange-failed";
+              throw err;
+            }
+            return fb.codeAuth.signInWithCustomToken(data.customToken).then(function (cred) {
+              return sessionFromCodeUser(cred.user, data.claims);
+            });
+          });
+        });
       });
     });
   }
@@ -192,6 +244,7 @@
   }
   function signOut() {
     session = null; restoreError = null;
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
     clearProdLocal();
     if (!configured) return Promise.resolve();
     return initFirebase().then(function (fb) {

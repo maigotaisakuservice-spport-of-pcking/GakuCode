@@ -305,8 +305,8 @@
       rows.unshift(record);
       return saveOrReject(key("assignments"), rows.slice(0, 200)) || Promise.resolve(record);
     }
-    return firestore().then(function (db) {
-      return db.collection("assignments").add(record).then(function (ref) { record.id = ref.id; return record; });
+    return judge("/teacher/assignment-create", record).then(function (data) {
+      return data.assignment || record;
     });
   }
   function updateAssignment(id, assignment) {
@@ -326,9 +326,8 @@
       if (!found) return Promise.reject(new Error("課題が見つかりませんでした。"));
       return saveOrReject(key("assignments"), rows) || Promise.resolve({ id: id });
     }
-    return firestore().then(function (db) {
-      return db.collection("assignments").doc(id).set(patch, { merge: true });
-    }).then(function () { return { id: id }; });
+    patch.id = id;
+    return judge("/teacher/assignment-update", patch).then(function () { return { id: id }; });
   }
   function deleteAssignment(id) {
     if (!isProduction()) {
@@ -347,40 +346,7 @@
       return saveOrReject(key("assignments"),
         loadLocal(key("assignments")).filter(function (r) { return r.id !== id; })) || Promise.resolve();
     }
-    return firestore().then(function (db) {
-      return db.collection("assignments").doc(id).get().then(function (snap) {
-        if (!snap.exists) return null;
-        var assignment = snap.data() || {};
-        return db.collection("submissions")
-          .where("assignmentId", "==", id)
-          .where("schoolId", "==", schoolId())
-          .where("tenantId", "==", claims().tenantId || "")
-          .limit(1001).get().then(function (subSnap) {
-            if (subSnap.size > 1000) {
-              throw new Error("提出が多すぎるため削除できません。管理者に確認してください。");
-            }
-            var docs = [];
-            subSnap.forEach(function (doc) {
-              var d = doc.data() || {};
-              if (d.classId !== assignment.classId || d.assignmentTitle !== assignment.title) {
-                docs.push(doc);
-              }
-            });
-            function commitChunk(start) {
-              if (start >= docs.length) return Promise.resolve();
-              var batch = db.batch();
-              docs.slice(start, start + 400).forEach(function (doc) {
-                batch.update(doc.ref, {
-                  classId: assignment.classId || "",
-                  assignmentTitle: assignment.title || ""
-                });
-              });
-              return batch.commit().then(function () { return commitChunk(start + 400); });
-            }
-            return commitChunk(0);
-          });
-      }).then(function () { return db.collection("assignments").doc(id).delete(); });
-    });
+    return judge("/teacher/assignment-delete", { id: id }).then(function () { return undefined; });
   }
   function listAssignments(options) {
     var classIds = (options && options.classIds) || null;

@@ -14,7 +14,10 @@ service cloud.firestore {
       return request.auth != null
         && token().get('gakucodeContract', false) == true
         && role() in ['student', 'teacher', 'school_admin', 'tenant_admin']
-        && schoolId() is string && schoolId().size() > 0;
+        && schoolId() is string && schoolId().size() > 0
+        && token().get('auth_time', 0) is int
+        && token().get('auth_time', 0) * 1000 <= request.time.toMillis() + 300000
+        && request.time.toMillis() < token().get('auth_time', 0) * 1000 + 3600000;
     }
     function isTeacher() {
       return role() == 'teacher' || role() == 'school_admin' || role() == 'tenant_admin';
@@ -185,20 +188,7 @@ service cloud.firestore {
 
     match /assignments/{assignmentId} {
       allow read: if contracted() && canSeeAssignment(resource.data);
-      allow create: if contracted() && isTeacher()
-        && assignmentFieldsOk(request.resource.data)
-        && request.resource.data.createdBy == request.auth.uid
-        && (isSchoolAdmin() || inMyClass(request.resource.data.classId));
-      allow update: if contracted() && canManageAssignment(resource.data)
-        && assignmentFieldsOk(request.resource.data)
-        && request.resource.data.schoolId == resource.data.schoolId
-        && request.resource.data.tenantId == resource.data.tenantId
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.classId == resource.data.classId
-        && (request.resource.data.dueDate == resource.data.dueDate
-          || beforeDue(request.resource.data.dueDate));
-      allow delete: if contracted() && canManageAssignment(resource.data);
+      allow create, update, delete: if false;
     }
 
     match /submissions/{docId} {

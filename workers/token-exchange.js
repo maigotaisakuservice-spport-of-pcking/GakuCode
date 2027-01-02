@@ -87,7 +87,11 @@ export default {
       if (pathname === "/judge/progress" || pathname === "/judge/quiz" || pathname === "/judge/typing"
         || pathname === "/judge/migrate-own"
         || pathname === "/teacher/overview" || pathname === "/teacher/student-typing"
-        || pathname === "/teacher/deleted-submissions") {
+        || pathname === "/teacher/deleted-submissions"
+        || pathname === "/teacher/assignment-create"
+        || pathname === "/teacher/assignment-update"
+        || pathname === "/teacher/assignment-delete"
+        || pathname === "/session/refresh") {
         return await handleJudge(pathname, request, body, env, origin);
       }
       if (!body.idToken && !body.launchToken) {
@@ -413,7 +417,7 @@ async function getServiceAccountToken(env) {
     iss: email, sub: email,
     aud: "https://oauth2.googleapis.com/token",
     iat, exp: iat + 3600,
-    scope: "https://www.googleapis.com/auth/datastore"
+    scope: "https://www.googleapis.com/auth/datastore.readonly"
   });
   const res = await fetchWithTimeout("https://oauth2.googleapis.com/token", {
     method: "post",
@@ -5042,6 +5046,16 @@ export function migrateOwnPatch(collection, fields, claims) {
   }
   return patch;
 }
+async function writeAudit(env, accessToken, event, claims, detail) {
+  try {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    await fsWrite(env, accessToken, "auditLogs/" + id, {
+      event, uid: claims.sub || "", role: claims.role || "",
+      schoolId: claims.schoolId || "", tenantId: claims.tenantId || "",
+      detail: String(detail || "").slice(0, 200), createdAt: new Date().toISOString()
+    }, true);
+  } catch (e) { console.error("audit write failed", event); }
+}
 async function handleJudge(pathname, request, body, env, origin) {
   const auth = request.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return json({ ok: false, error: "invalid-token" }, 401, origin);
@@ -5058,6 +5072,26 @@ async function handleJudge(pathname, request, body, env, origin) {
   const uidLimit = pathname.startsWith("/teacher/") ? 60 : 120;
   if (!checkRateLimit(pathname.split("/")[1] + ":uid:" + claims.sub, uidLimit)) {
     return json({ ok: false, error: "rate-limited" }, 429, origin);
+  }
+  if (pathname === "/session/refresh") {
+    const boardProjectId = requireEnv(env, "GAKUBOARD_PROJECT_ID");
+    const boardToken = await getServiceAccountToken(env);
+    const profile = await readProfile(env, boardToken, boardProjectId, claims.sub);
+    if (!profile || !(await isContracted(env, boardToken, boardProjectId, profile))
+      || await isRevoked(env, claims.sub, profile.tenantId)
+      || !ALLOWED_ROLES.includes(profile.role)) {
+      console.warn("session refresh denied", profile ? profile.tenantId : "no-profile");
+      return json({ ok: false, error: "no-contract", message: "GakuCode の契約が有効ではありません。" }, 403, origin);
+    }
+    const customClaims = fitCustomClaims({
+      tenantId: profile.tenantId, schoolId: profile.schoolId,
+      classIds: profile.classIds,
+      classNames: await readClassNames(env, boardToken, boardProjectId, profile),
+      role: profile.role, gakucodeContract: true,
+      email: cleanEmail(profile.email), name: cleanName(profile.displayName)
+    });
+    const customToken = await mintCustomToken(env, claims.sub, customClaims);
+    return json({ ok: true, customToken, claims: customClaims }, 200, origin);
   }
   const accessToken = await getCodeServiceAccountToken(env);
   if (pathname.startsWith("/teacher/")) {
@@ -5179,6 +5213,9 @@ async function handleTeacher(pathname, body, claims, env, accessToken, origin) {
     && row.tenantId === claims.tenantId
     && (isAdmin || (Array.isArray(row.classIds)
       && row.classIds.some((c) => claims.classIds.includes(c))));
+  if (pathname.startsWith("/teacher/assignment-")) {
+    return await handleAssignment(pathname, body, claims, env, accessToken, origin, isAdmin);
+  }
   if (pathname === "/teacher/overview") {
     const progressResult = await fsQueryAllCode(env, accessToken, "progress", "schoolId", claims.schoolId, 5000, 20000);
     const profileResult = await fsQueryAllCode(env, accessToken, "profiles", "schoolId", claims.schoolId, 1000, 5000);
@@ -5229,6 +5266,104 @@ async function handleTeacher(pathname, body, claims, env, accessToken, origin) {
   return json({ ok: true, rows }, 200, origin);
 }
 
+
+export function validateAssignmentInput(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const classId = typeof body.classId === "string" ? body.classId.trim() : "";
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const course = body.course;
+  const lessonFrom = body.lessonFrom == null ? null : body.lessonFrom;
+  const lessonTo = body.lessonTo == null ? null : body.lessonTo;
+  const dueDate = typeof body.dueDate === "string" ? body.dueDate : "";
+  if (!isValidId(classId) || !title || title.length > 200
+    || (course !== "web" && course !== "python")
+    || (lessonFrom !== null && (!Number.isInteger(lessonFrom) || lessonFrom < 1 || lessonFrom > 100))
+    || (lessonTo !== null && (!Number.isInteger(lessonTo) || lessonTo < 1 || lessonTo > 100))
+    || (lessonFrom !== null && lessonTo !== null && lessonFrom > lessonTo)
+    || (dueDate !== "" && !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(dueDate))) return null;
+  if (dueDate) {
+    const d = new Date(dueDate + "T00:00:00Z");
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== dueDate) return null;
+  }
+  return { classId, title, course, lessonFrom, lessonTo, dueDate };
+}
+async function classExists(env, claims, classId) {
+  const boardProjectId = requireEnv(env, "GAKUBOARD_PROJECT_ID");
+  const boardToken = await getServiceAccountToken(env);
+  const doc = await firestoreGet(boardToken, boardProjectId,
+    (env.CLASS_COLLECTION || "classes") + "/" + classId);
+  if (!doc) return false;
+  const f = doc.fields || {};
+  return fieldString(f, "schoolId") === claims.schoolId
+    && fieldString(f, "tenantId") === claims.tenantId;
+}
+async function handleAssignment(pathname, body, claims, env, accessToken, origin, isAdmin) {
+  const nowIso = new Date().toISOString();
+  if (pathname === "/teacher/assignment-create") {
+    const input = validateAssignmentInput(body);
+    if (!input) return json({ ok: false, error: "invalid-assignment" }, 400, origin);
+    if (!isAdmin && !claims.classIds.includes(input.classId)) {
+      return json({ ok: false, error: "forbidden" }, 403, origin);
+    }
+    if (!(await classExists(env, claims, input.classId))) {
+      console.warn("assignment to nonexistent class denied", claims.schoolId);
+      return json({ ok: false, error: "class-not-found", message: "クラスが見つかりません。" }, 403, origin);
+    }
+    const record = { schoolId: claims.schoolId, tenantId: claims.tenantId,
+      ...input, createdBy: claims.sub, createdAt: nowIso };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(20)),
+        (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[b % 62]).join("");
+      try {
+        await fsWrite(env, accessToken, "assignments/" + id, record, true);
+        await writeAudit(env, accessToken, "assignment-create", claims, id);
+        return json({ ok: true, assignment: { id, ...record } }, 200, origin);
+      } catch (e) { if (!e || e.code !== "already-exists") throw e; }
+    }
+    return json({ ok: false, error: "server-error" }, 500, origin);
+  }
+  const assignmentId = body && typeof body.id === "string" ? body.id : "";
+  if (!isValidId(assignmentId)) return json({ ok: false, error: "invalid-request" }, 400, origin);
+  const existingDoc = await fsGetCode(env, accessToken, "assignments/" + assignmentId);
+  if (!existingDoc) return json({ ok: false, error: "not-found" }, 404, origin);
+  const existing = docRow(existingDoc,
+    ["schoolId", "tenantId", "classId", "title", "course", "lessonFrom", "lessonTo", "dueDate", "createdBy", "createdAt"]);
+  if (existing.schoolId !== claims.schoolId || existing.tenantId !== claims.tenantId
+    || (!isAdmin && !claims.classIds.includes(existing.classId))) {
+    return json({ ok: false, error: "forbidden" }, 403, origin);
+  }
+  if (pathname === "/teacher/assignment-update") {
+    const input = validateAssignmentInput({ ...body, classId: existing.classId });
+    if (!input) return json({ ok: false, error: "invalid-assignment" }, 400, origin);
+    if (input.dueDate && input.dueDate !== existing.dueDate) {
+      const dueEnd = Date.parse(input.dueDate + "T14:59:59Z");
+      if (Date.now() > dueEnd) return json({ ok: false, error: "invalid-assignment" }, 400, origin);
+    }
+    const patch = { title: input.title, course: input.course,
+      lessonFrom: input.lessonFrom, lessonTo: input.lessonTo,
+      dueDate: input.dueDate, updatedAt: nowIso };
+    await fsWrite(env, accessToken, "assignments/" + assignmentId, patch);
+    await writeAudit(env, accessToken, "assignment-update", claims, assignmentId);
+    return json({ ok: true, assignment: { id: assignmentId, ...existing, ...patch } }, 200, origin);
+  }
+  const subs = await fsQueryCode(env, accessToken, "submissions", "assignmentId", assignmentId, 1001);
+  if (subs.length > 1000) {
+    return json({ ok: false, error: "too-many-submissions",
+      message: "提出が多すぎるため削除できません。管理者に確認してください。" }, 409, origin);
+  }
+  for (const doc of subs) {
+    const row = docRow(doc, ["schoolId", "tenantId", "classId", "assignmentTitle"]);
+    if (row.schoolId !== claims.schoolId || row.tenantId !== claims.tenantId) continue;
+    if (row.classId !== existing.classId || row.assignmentTitle !== existing.title) {
+      await fsWrite(env, accessToken,
+        "submissions/" + String(doc.name).split("/").pop(),
+        { classId: existing.classId || "", assignmentTitle: existing.title || "" });
+    }
+  }
+  await fsDeleteCode(env, accessToken, existingDoc.name);
+  await writeAudit(env, accessToken, "assignment-delete", claims, assignmentId);
+  return json({ ok: true }, 200, origin);
+}
 export class LaunchGuard {
   constructor(state) { this.state = state; }
   async fetch() {
