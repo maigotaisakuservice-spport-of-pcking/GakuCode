@@ -417,7 +417,7 @@ async function getServiceAccountToken(env) {
     iss: email, sub: email,
     aud: "https://oauth2.googleapis.com/token",
     iat, exp: iat + 3600,
-    scope: "https://www.googleapis.com/auth/datastore.readonly"
+    scope: "https://www.googleapis.com/auth/datastore"
   });
   const res = await fetchWithTimeout("https://oauth2.googleapis.com/token", {
     method: "post",

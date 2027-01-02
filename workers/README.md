@@ -217,7 +217,9 @@ CSSプロパティ宣言（inline style、その要素に一致するCSSルー�
 
 ## 7. 権限縮小・鍵ローテーション・監視・監査・バックアップ（運用）
 
-- GakuBoard側SAは読み取り専用OAuthスコープ（`datastore.readonly`）で取得します。
+- GakuBoard側SAのOAuthスコープは `datastore` です（読み取り専用スコープは
+  存在せず、指定するとトークン取得が失敗します）。読み取り専用化はIAM側で
+  行います。
   IAMはプロジェクト全体の `roles/datastore.viewer` ではなく、対象コレクション
   （users / tenants / schools / classes）のドキュメント取得だけに絞った
   カスタムロール（`datastore.entities.get`）＋リソース名条件への移行を推奨します。
