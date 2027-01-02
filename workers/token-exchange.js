@@ -4744,6 +4744,7 @@ function judgeStripHidden(src) {
     });
   }
   var jsHiddenIds = {}, jsShownIds = {}, jsHiddenClasses = {};
+  var jsHiddenTags = {}, jsGenericHide = false, jsDetailsClosed = false;
   var m;
   var targetRe = /(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|\b([A-Za-z_$][\w$]*))\s*\.\s*(?:style\s*\.\s*(display|visibility|opacity)\s*=\s*['"]([^'"]*)['"]|hidden\s*=\s*(true|false)|classList\s*\.\s*(add|remove|toggle)\(\s*['"]([^'"]+)['"]|setAttribute\(\s*['"]hidden['"]|removeAttribute\(\s*['"]hidden['"])/g;
   while ((m = targetRe.exec(src)) !== null) {
@@ -4769,6 +4770,52 @@ function judgeStripHidden(src) {
   var classHideRe = /(?:getElementsByClassName\(\s*['"]([\w-]+)['"]\s*\)|querySelectorAll\(\s*['"]\.([\w-]+)['"]\s*\))[\s\S]{0,240}?style\s*\.\s*display\s*=\s*['"]none['"]/g;
   while ((m = classHideRe.exec(src)) !== null) {
     jsHiddenClasses[m[1] || m[2]] = true;
+  }
+  var bulkRe = /(?:querySelectorAll|getElementsByClassName|getElementsByTagName)\(\s*['"]([^'"]+)['"]\s*\)[\s\S]{0,400}?(?:\.hidden\s*=\s*true|style\s*\.\s*(?:display\s*=\s*['"]none['"]|visibility\s*=\s*['"]hidden['"]|opacity\s*=\s*['"]?0)|classList\s*\.\s*(?:add|toggle)\(\s*(?:['"]([\w-]+)['"]|[^)'"])|setAttribute\(\s*['"]hidden['"]|\[\s*[^\]]+\]\s*=)/g;
+  while ((m = bulkRe.exec(src)) !== null) {
+    var sel = m[1].trim();
+    if (m[2] && !hiddenClassNames[m[2]]) continue;
+    if (/^\.[\w-]+$/.test(sel)) jsHiddenClasses[sel.slice(1)] = true;
+    else if (/^[a-zA-Z][\w-]*$/.test(sel)) jsHiddenTags[sel.toLowerCase()] = true;
+    else jsGenericHide = true;
+  }
+  var bulkVarRe = /\b([A-Za-z_$][\w$]*)\s*=\s*(?:document\s*\.\s*)?(?:querySelectorAll|getElementsByClassName|getElementsByTagName)\(\s*['"]([^'"]+)['"]\s*\)/g;
+  var bulkVars = {};
+  while ((m = bulkVarRe.exec(src)) !== null) bulkVars[m[1]] = m[2].trim();
+  Object.keys(bulkVars).forEach(function (v) {
+    var useRe = new RegExp("\\b" + v + "\\b[\\s\\S]{0,400}?(?:\\.hidden\\s*=\\s*true|style\\s*\\.\\s*display\\s*=\\s*['\"]none['\"]|classList\\s*\\.\\s*(?:add|toggle)\\(\\s*(?:['\"]([\\w-]+)['\"]|[^)'\"])|setAttribute\\(\\s*['\"]hidden['\"]|\\[\\s*[^\\]]+\\]\\s*=)");
+    var um = useRe.exec(src);
+    if (!um || (um[1] && !hiddenClassNames[um[1]])) return;
+    var sel2 = bulkVars[v];
+    if (/^\.[\w-]+$/.test(sel2)) jsHiddenClasses[sel2.slice(1)] = true;
+    else if (/^[a-zA-Z][\w-]*$/.test(sel2)) jsHiddenTags[sel2.toLowerCase()] = true;
+    else jsGenericHide = true;
+  });
+  var runtimeClassRe = /(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|\b([A-Za-z_$][\w$]*))\s*(?:\?\.)?\s*\.\s*classList\s*\.\s*(?:add|toggle)\(\s*(?![\'"])/g;
+  while ((m = runtimeClassRe.exec(src)) !== null) {
+    var rid = m[1] || m[2] || m[3];
+    if (rid && rid !== "document" && rid !== "window") jsHiddenIds[rid] = true;
+  }
+  if (/classList\s*\.\s*(?:add|toggle)\(\s*(?![\'"])/.test(src)
+    && !Object.keys(jsHiddenIds).length) jsGenericHide = true;
+  var proxyRe = /new\s+Proxy\(\s*(?:document\s*\.\s*)?(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|([A-Za-z_$][\w$]*))[\s\S]{0,200}?\)\s*(?:\.\s*hidden\s*=\s*true|\.\s*style\s*\.\s*display\s*=\s*['"]none['"]|\[\s*[^\]]+\]\s*=)/g;
+  while ((m = proxyRe.exec(src)) !== null) {
+    var pid = m[1] || m[2] || m[3];
+    if (pid) jsHiddenIds[pid] = true;
+  }
+  var withRe = /\bwith\s*\(\s*(?:document\s*\.\s*)?(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|([A-Za-z_$][\w$]*))\s*\)\s*\{[\s\S]{0,300}?(?:\bhidden\s*=\s*true|style\s*\.\s*display\s*=\s*['"]none['"])/g;
+  while ((m = withRe.exec(src)) !== null) {
+    var wid = m[1] || m[2] || m[3];
+    if (wid) jsHiddenIds[wid] = true;
+  }
+  var destRe = /\{\s*style\s*(?::\s*([A-Za-z_$][\w$]*))?\s*\}\s*=\s*(?:document\s*\.\s*)?(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\))/g;
+  while ((m = destRe.exec(src)) !== null) {
+    var sv = m[1] || "style", did = m[2] || m[3];
+    var useStyleRe = new RegExp("\\b" + sv + "\\s*\\.\\s*(?:display\\s*=\\s*['\"]none['\"]|visibility\\s*=\\s*['\"]hidden['\"]|opacity\\s*=\\s*['\"]?0|setProperty\\(\\s*['\"](?:display|visibility)['\"]\\s*,\\s*['\"](?:none|hidden)['\"])");
+    if (useStyleRe.test(src)) jsHiddenIds[did] = true;
+  }
+  if (/removeAttribute\(\s*['"]open['"]\s*\)|\.open\s*=\s*false/.test(src)) {
+    jsDetailsClosed = true;
   }
   var voidTags = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1,
     input: 1, link: 1, meta: 1, param: 1, source: 1, track: 1, wbr: 1 };
@@ -4920,6 +4967,8 @@ function judgeStripHidden(src) {
       if (tag === "dialog"
         && !Object.prototype.hasOwnProperty.call(attrs, "open")) hidden = true;
       if (el.id && jsHiddenIds[el.id] && !jsShownIds[el.id]) hidden = true;
+        if (jsGenericHide || jsHiddenTags[tag]) hidden = true;
+        if (tag === "details" && jsDetailsClosed) hidden = true;
         if (el.classes.some(function (c) { return jsHiddenClasses[c]; })) hidden = true;
       dynamicTargets.forEach(function (target) {
         if (hidden) return;

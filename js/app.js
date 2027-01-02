@@ -757,6 +757,12 @@
     "frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; " +
     "manifest-src 'none'; form-action 'none'; base-uri 'none'\">";
   function previewGuard() {
+    try {
+      var ch = new MessageChannel();
+      parent.postMessage({ gakucodePreviewPort: true }, "*", [ch.port2]);
+      ch.port1.postMessage("ping");
+      setInterval(function () { ch.port1.postMessage("ping"); }, 400);
+    } catch (e) {}
     function blocked() {
       try { parent.postMessage({ gakucodePreviewBlocked: true }, "*"); } catch (e) {}
     }
@@ -788,19 +794,28 @@
     sweep();
   }
   var PREVIEW_GUARD = "<script>(" + previewGuard.toString() + ")();<\/script>";
+  function armPreview(frame) {
+    frame.dataset.previewArmed = "1";
+    frame._previewPingAt = 0;
+    if (frame._previewPort) { try { frame._previewPort.close(); } catch (e) {} }
+    frame._previewPort = null;
+  }
   function guardPreviewFrame(frame) {
     if (!frame || frame.dataset.navGuard) return;
     frame.dataset.navGuard = "1";
     frame.addEventListener("load", function () {
-      var href = null;
-      try { href = frame.contentWindow.location.href; } catch (e) { href = null; }
-      if (href === null || (href !== "about:blank" && href.indexOf("about:srcdoc") !== 0)) {
+      if (!frame.dataset.previewArmed) return;
+      var loadAt = Date.now();
+      setTimeout(function () {
+        if (!frame.isConnected || !frame.dataset.previewArmed) return;
+        if (frame._previewPingAt > loadAt) return;
+        delete frame.dataset.previewArmed;
         frame.srcdoc = "<!DOCTYPE html><html lang='ja'><head><meta charset='utf-8'>" +
           PREVIEW_CSP + "</head><body><p style='font-family:sans-serif;padding:24px;" +
           "font-size:17px;line-height:1.8;color:#3f4f61'>" +
           "プレビューから外部ページへは移動できません。</p></body></html>";
         setMsg("プレビューから外部ページへの移動を止めました。", false);
-      }
+      }, 1500);
     });
   }
   function runWorkPreview() {
@@ -819,7 +834,9 @@
     var doc = "<!DOCTYPE html><html lang='ja'><head><meta charset='utf-8'>" + PREVIEW_CSP +
       PREVIEW_GUARD + style +
       "</head><body>" + html + script + "</body></html>";
-    document.getElementById("work-preview").srcdoc = doc;
+    var workFrameEl = document.getElementById("work-preview");
+    armPreview(workFrameEl);
+    workFrameEl.srcdoc = doc;
     setMsg("プレビューを表示しました。ボタンがある場合は押すなどして、動きを確認してください。", true);
   }
   function saveCurrentWork() {
@@ -864,6 +881,18 @@
     if (e.data && e.data.gakucodeLessonError && current === "lesson" &&
         lessonFrame && e.source === lessonFrame.contentWindow) {
       setMsg("JavaScriptでエラーが発生しました。内容: " + e.data.gakucodeLessonError, false);
+    }
+    if (e.data && e.data.gakucodePreviewPort && e.ports && e.ports[0] &&
+        ((lessonFrame && e.source === lessonFrame.contentWindow) ||
+         (workFrame && e.source === workFrame.contentWindow))) {
+      var pingFrame = (lessonFrame && e.source === lessonFrame.contentWindow)
+        ? lessonFrame : workFrame;
+      if (pingFrame._previewPort) { try { pingFrame._previewPort.close(); } catch (err) {} }
+      pingFrame._previewPort = e.ports[0];
+      pingFrame._previewPort.onmessage = function () {
+        pingFrame._previewPingAt = Date.now();
+      };
+      pingFrame._previewPingAt = Date.now();
     }
     if (e.data && e.data.gakucodePreviewBlocked &&
         ((lessonFrame && e.source === lessonFrame.contentWindow) ||
@@ -5440,6 +5469,7 @@
       });
     }
     var jsHiddenIds = {}, jsShownIds = {}, jsHiddenClasses = {};
+    var jsHiddenTags = {}, jsGenericHide = false, jsDetailsClosed = false;
     var m;
     var targetRe = /(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|\b([A-Za-z_$][\w$]*))\s*\.\s*(?:style\s*\.\s*(display|visibility|opacity)\s*=\s*['"]([^'"]*)['"]|hidden\s*=\s*(true|false)|classList\s*\.\s*(add|remove|toggle)\(\s*['"]([^'"]+)['"]|setAttribute\(\s*['"]hidden['"]|removeAttribute\(\s*['"]hidden['"])/g;
     while ((m = targetRe.exec(src)) !== null) {
@@ -5465,6 +5495,52 @@
     var classHideRe = /(?:getElementsByClassName\(\s*['"]([\w-]+)['"]\s*\)|querySelectorAll\(\s*['"]\.([\w-]+)['"]\s*\))[\s\S]{0,240}?style\s*\.\s*display\s*=\s*['"]none['"]/g;
     while ((m = classHideRe.exec(src)) !== null) {
       jsHiddenClasses[m[1] || m[2]] = true;
+    }
+    var bulkRe = /(?:querySelectorAll|getElementsByClassName|getElementsByTagName)\(\s*['"]([^'"]+)['"]\s*\)[\s\S]{0,400}?(?:\.hidden\s*=\s*true|style\s*\.\s*(?:display\s*=\s*['"]none['"]|visibility\s*=\s*['"]hidden['"]|opacity\s*=\s*['"]?0)|classList\s*\.\s*(?:add|toggle)\(\s*(?:['"]([\w-]+)['"]|[^)'"])|setAttribute\(\s*['"]hidden['"]|\[\s*[^\]]+\]\s*=)/g;
+    while ((m = bulkRe.exec(src)) !== null) {
+      var sel = m[1].trim();
+      if (m[2] && !hiddenClassNames[m[2]]) continue;
+      if (/^\.[\w-]+$/.test(sel)) jsHiddenClasses[sel.slice(1)] = true;
+      else if (/^[a-zA-Z][\w-]*$/.test(sel)) jsHiddenTags[sel.toLowerCase()] = true;
+      else jsGenericHide = true;
+    }
+    var bulkVarRe = /\b([A-Za-z_$][\w$]*)\s*=\s*(?:document\s*\.\s*)?(?:querySelectorAll|getElementsByClassName|getElementsByTagName)\(\s*['"]([^'"]+)['"]\s*\)/g;
+    var bulkVars = {};
+    while ((m = bulkVarRe.exec(src)) !== null) bulkVars[m[1]] = m[2].trim();
+    Object.keys(bulkVars).forEach(function (v) {
+      var useRe = new RegExp("\\b" + v + "\\b[\\s\\S]{0,400}?(?:\\.hidden\\s*=\\s*true|style\\s*\\.\\s*display\\s*=\\s*['\"]none['\"]|classList\\s*\\.\\s*(?:add|toggle)\\(\\s*(?:['\"]([\\w-]+)['\"]|[^)'\"])|setAttribute\\(\\s*['\"]hidden['\"]|\\[\\s*[^\\]]+\\]\\s*=)");
+      var um = useRe.exec(src);
+      if (!um || (um[1] && !hiddenClassNames[um[1]])) return;
+      var sel2 = bulkVars[v];
+      if (/^\.[\w-]+$/.test(sel2)) jsHiddenClasses[sel2.slice(1)] = true;
+      else if (/^[a-zA-Z][\w-]*$/.test(sel2)) jsHiddenTags[sel2.toLowerCase()] = true;
+      else jsGenericHide = true;
+    });
+    var runtimeClassRe = /(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|\b([A-Za-z_$][\w$]*))\s*(?:\?\.)?\s*\.\s*classList\s*\.\s*(?:add|toggle)\(\s*(?![\'"])/g;
+    while ((m = runtimeClassRe.exec(src)) !== null) {
+      var rid = m[1] || m[2] || m[3];
+      if (rid && rid !== "document" && rid !== "window") jsHiddenIds[rid] = true;
+    }
+    if (/classList\s*\.\s*(?:add|toggle)\(\s*(?![\'"])/.test(src)
+      && !Object.keys(jsHiddenIds).length) jsGenericHide = true;
+    var proxyRe = /new\s+Proxy\(\s*(?:document\s*\.\s*)?(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|([A-Za-z_$][\w$]*))[\s\S]{0,200}?\)\s*(?:\.\s*hidden\s*=\s*true|\.\s*style\s*\.\s*display\s*=\s*['"]none['"]|\[\s*[^\]]+\]\s*=)/g;
+    while ((m = proxyRe.exec(src)) !== null) {
+      var pid = m[1] || m[2] || m[3];
+      if (pid) jsHiddenIds[pid] = true;
+    }
+    var withRe = /\bwith\s*\(\s*(?:document\s*\.\s*)?(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\)|([A-Za-z_$][\w$]*))\s*\)\s*\{[\s\S]{0,300}?(?:\bhidden\s*=\s*true|style\s*\.\s*display\s*=\s*['"]none['"])/g;
+    while ((m = withRe.exec(src)) !== null) {
+      var wid = m[1] || m[2] || m[3];
+      if (wid) jsHiddenIds[wid] = true;
+    }
+    var destRe = /\{\s*style\s*(?::\s*([A-Za-z_$][\w$]*))?\s*\}\s*=\s*(?:document\s*\.\s*)?(?:getElementById\(\s*['"]([^'"]+)['"]\s*\)|querySelector\(\s*['"]#([\w-]+)['"]\s*\))/g;
+    while ((m = destRe.exec(src)) !== null) {
+      var sv = m[1] || "style", did = m[2] || m[3];
+      var useStyleRe = new RegExp("\\b" + sv + "\\s*\\.\\s*(?:display\\s*=\\s*['\"]none['\"]|visibility\\s*=\\s*['\"]hidden['\"]|opacity\\s*=\\s*['\"]?0|setProperty\\(\\s*['\"](?:display|visibility)['\"]\\s*,\\s*['\"](?:none|hidden)['\"])");
+      if (useStyleRe.test(src)) jsHiddenIds[did] = true;
+    }
+    if (/removeAttribute\(\s*['"]open['"]\s*\)|\.open\s*=\s*false/.test(src)) {
+      jsDetailsClosed = true;
     }
     var voidTags = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1,
       input: 1, link: 1, meta: 1, param: 1, source: 1, track: 1, wbr: 1 };
@@ -5616,6 +5692,8 @@
         if (tag === "dialog"
           && !Object.prototype.hasOwnProperty.call(attrs, "open")) hidden = true;
         if (el.id && jsHiddenIds[el.id] && !jsShownIds[el.id]) hidden = true;
+          if (jsGenericHide || jsHiddenTags[tag]) hidden = true;
+          if (tag === "details" && jsDetailsClosed) hidden = true;
           if (el.classes.some(function (c) { return jsHiddenClasses[c]; })) hidden = true;
         dynamicTargets.forEach(function (target) {
           if (hidden) return;
@@ -5700,6 +5778,7 @@
       run.onclick = function () {
         var code = document.getElementById("code").value;
         if (lessonCourse === "web") {
+          armPreview(document.getElementById("preview"));
           document.getElementById("preview").srcdoc =
             "<!DOCTYPE html><html lang='ja'><head><meta charset='utf-8'>" + PREVIEW_CSP + PREVIEW_GUARD +
             "<style>body{font-family:sans-serif;padding:18px}button{padding:9px 18px;font-size:15px}" +
