@@ -2,21 +2,23 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob: data:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://www.gstatic.com https://gakucode-token-exchange.gakuboard.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; worker-src 'self' blob: data:; child-src 'self' blob: data:; frame-src 'self' blob: data: https://gakuboard.firebaseapp.com https://gakucode-4a016.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net https://www.gstatic.com https://gakucode-token-exchange.gakuboard.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; worker-src 'self' blob: data:; child-src 'self' blob: data:; frame-src 'self' blob: data: https://gakuboard.firebaseapp.com https://gakucode-4a016.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>GakuCode</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<a class="skip-link" href="#main">本文へスキップ</a>
 <header class="topbar">
   <div class="logo">Gaku<span>Code</span></div>
   <div class="topbar-right">
-    <span class="pill" id="user-pill"></span>
+    <span class="pill" id="user-pill" role="status" aria-live="polite"></span>
   </div>
 </header>
 <div class="layout">
   <nav class="sidebar" id="sidebar" aria-label="画面メニュー"></nav>
-  <main class="main" id="main"></main>
+  <main class="main" id="main" tabindex="-1"></main>
 </div>
 <script src="js/config.js"></script>
 <script src="js/auth.js"></script>

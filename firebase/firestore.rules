@@ -51,8 +51,13 @@ service cloud.firestore {
     function dueDateOk(v) {
       return v == ''
         || (v is string
-          && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
-          && timestamp(v + 'T00:00:00Z') is timestamp);
+          && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'));
+    }
+    function beforeDue(v) {
+      return v == '' || request.time <= timestamp.date(
+          int(v.split('-')[0]), int(v.split('-')[1]), int(v.split('-')[2]))
+        + duration.value(14, 'h') + duration.value(59, 'm')
+        + duration.value(59, 's');
     }
     function assignmentPath(assignmentId) {
       return /databases/$(database)/documents/assignments/$(assignmentId);
@@ -69,8 +74,7 @@ service cloud.firestore {
     }
     function canManageAssignment(data) {
       return ownSchoolTenant(data) && (
-        (role() == 'teacher'
-          && (inMyClass(data.classId) || data.createdBy == request.auth.uid))
+        (role() == 'teacher' && inMyClass(data.classId))
         || isSchoolAdmin());
     }
     function assignmentFieldsOk(d) {
@@ -191,47 +195,65 @@ service cloud.firestore {
         && request.resource.data.tenantId == resource.data.tenantId
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.classId == resource.data.classId;
+        && request.resource.data.classId == resource.data.classId
+        && (request.resource.data.dueDate == resource.data.dueDate
+          || beforeDue(request.resource.data.dueDate));
       allow delete: if contracted() && canManageAssignment(resource.data);
     }
 
     match /submissions/{docId} {
       allow read: if contracted() && (
         resource.data.uid == request.auth.uid
-        || (ownSchoolTenant(resource.data) && isTeacher()
-          && exists(assignmentPath(resource.data.assignmentId))
-          && canManageAssignment(assignmentData(resource.data.assignmentId))));
+        || (ownSchoolTenant(resource.data) && isTeacher() && (
+          (exists(assignmentPath(resource.data.assignmentId))
+            && canManageAssignment(assignmentData(resource.data.assignmentId)))
+          || (!exists(assignmentPath(resource.data.assignmentId))
+            && (isSchoolAdmin()
+              || inMyClass(resource.data.get('classId', '')))))));
       allow create: if contracted() && role() == 'student'
         && request.resource.data.keys().hasAll(
-          ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt'])
+          ['assignmentId', 'uid', 'schoolId', 'tenantId', 'classId', 'assignmentTitle',
+           'status', 'code', 'updatedAt'])
         && request.resource.data.keys().hasOnly(
-          ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt'])
+          ['assignmentId', 'uid', 'schoolId', 'tenantId', 'classId', 'assignmentTitle',
+           'status', 'code', 'updatedAt'])
         && isNonBlank(request.resource.data.assignmentId, 128)
         && docId == request.resource.data.assignmentId + '_' + request.auth.uid
         && request.resource.data.uid == request.auth.uid
         && ownSchoolTenant(request.resource.data)
+        && isNonBlank(request.resource.data.classId, 100)
+        && isNonBlank(request.resource.data.assignmentTitle, 200)
         && request.resource.data.status in ['draft', 'submitted']
         && isNonBlank(request.resource.data.code, 100000)
         && timeOk(request.resource.data.updatedAt)
         && exists(assignmentPath(request.resource.data.assignmentId))
         && assignmentData(request.resource.data.assignmentId).schoolId == schoolId()
+        && assignmentData(request.resource.data.assignmentId).tenantId == tenantId()
+        && request.resource.data.classId
+          == assignmentData(request.resource.data.assignmentId).classId
+        && request.resource.data.assignmentTitle
+          == assignmentData(request.resource.data.assignmentId).title
         && inMyClass(assignmentData(request.resource.data.assignmentId).classId)
-        && (assignmentData(request.resource.data.assignmentId).dueDate == ''
-          || request.time <= timestamp(
-            assignmentData(request.resource.data.assignmentId).dueDate + 'T14:59:59Z'));
+        && beforeDue(assignmentData(request.resource.data.assignmentId).dueDate);
       allow update: if contracted() && (
         (role() == 'student' && resource.data.uid == request.auth.uid
           && ownSchoolTenant(request.resource.data)
           && request.resource.data.keys().hasAll(
-            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt'])
+            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'classId', 'assignmentTitle',
+             'status', 'code', 'updatedAt'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt'])
+            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'classId', 'assignmentTitle',
+             'status', 'code', 'updatedAt'])
           && request.resource.data.assignmentId == resource.data.assignmentId
           && request.resource.data.uid == resource.data.uid
           && (!('schoolId' in resource.data)
             || request.resource.data.schoolId == resource.data.schoolId)
           && (!('tenantId' in resource.data)
             || request.resource.data.tenantId == resource.data.tenantId)
+          && (!('classId' in resource.data)
+            || request.resource.data.classId == resource.data.classId)
+          && isNonBlank(request.resource.data.classId, 100)
+          && isNonBlank(request.resource.data.assignmentTitle, 200)
           && request.resource.data.status in ['draft', 'submitted']
           && isNonBlank(request.resource.data.code, 100000)
           && timeOk(request.resource.data.updatedAt)
@@ -239,19 +261,38 @@ service cloud.firestore {
             .hasAny(['teacherComment', 'assignmentId', 'uid', 'schoolId', 'tenantId'])
           && exists(assignmentPath(resource.data.assignmentId))
           && assignmentData(resource.data.assignmentId).schoolId == schoolId()
+          && assignmentData(resource.data.assignmentId).tenantId == tenantId()
+          && request.resource.data.classId
+            == assignmentData(resource.data.assignmentId).classId
+          && request.resource.data.assignmentTitle
+            == assignmentData(resource.data.assignmentId).title
           && inMyClass(assignmentData(resource.data.assignmentId).classId)
-          && (assignmentData(resource.data.assignmentId).dueDate == ''
-            || request.time <= timestamp(
-              assignmentData(resource.data.assignmentId).dueDate + 'T14:59:59Z')))
+          && beforeDue(assignmentData(resource.data.assignmentId).dueDate))
         || (isTeacher() && ownSchoolTenant(resource.data)
           && request.resource.data.keys().hasOnly(
-            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'status', 'code', 'updatedAt', 'teacherComment'])
+            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'classId', 'assignmentTitle',
+             'status', 'code', 'updatedAt', 'teacherComment'])
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['teacherComment', 'updatedAt'])
           && isStr(request.resource.data.teacherComment, 2000)
           && timeOk(request.resource.data.updatedAt)
+          && ((exists(assignmentPath(resource.data.assignmentId))
+              && canManageAssignment(assignmentData(resource.data.assignmentId)))
+            || (!exists(assignmentPath(resource.data.assignmentId))
+              && (isSchoolAdmin()
+                || inMyClass(resource.data.get('classId', ''))))))
+        || (isTeacher() && ownSchoolTenant(resource.data)
+          && request.resource.data.keys().hasOnly(
+            ['assignmentId', 'uid', 'schoolId', 'tenantId', 'classId', 'assignmentTitle',
+             'status', 'code', 'updatedAt', 'teacherComment'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['classId', 'assignmentTitle'])
           && exists(assignmentPath(resource.data.assignmentId))
-          && canManageAssignment(assignmentData(resource.data.assignmentId)))
+          && canManageAssignment(assignmentData(resource.data.assignmentId))
+          && request.resource.data.classId
+            == assignmentData(resource.data.assignmentId).classId
+          && request.resource.data.assignmentTitle
+            == assignmentData(resource.data.assignmentId).title)
       );
       allow delete: if false;
     }

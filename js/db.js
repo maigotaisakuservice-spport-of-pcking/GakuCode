@@ -48,17 +48,31 @@
   function judge(path, payload) {
     var cfg = window.GAKUCODE_CONFIG || {};
     return window.GakuCodeAuth.getIdToken().then(function (idToken) {
-      return fetch(String(cfg.tokenExchangeUrl || "").replace(/\/$/, "") + path, {
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
+      var opts = {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
         body: JSON.stringify(payload)
-      });
+      };
+      if (controller) opts.signal = controller.signal;
+      return fetch(String(cfg.tokenExchangeUrl || "").replace(/\/$/, "") + path, opts)
+        .then(function (res) { if (timer) clearTimeout(timer); return res; },
+          function (e) {
+            if (timer) clearTimeout(timer);
+            if (e && e.name === "AbortError") {
+              var err = new Error("保存がタイムアウトしました。通信を確認して再試行してください。");
+              err.code = "timeout"; throw err;
+            }
+            throw e;
+          });
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok || !data.ok) {
           var e = new Error(data.error === "not-cleared"
             ? "まだ途中です。ヒントを見て直してみましょう。"
-            : data.error === "too-frequent" ? "少し待ってからもう一度お試しください。"
+            : (data.error === "too-frequent" || data.error === "rate-limited")
+              ? "少し待ってからもう一度お試しください。"
             : "保存に失敗しました。ログイン状態と通信を確認してください。");
           e.code = data.error || "judge-failed";
           throw e;
@@ -139,7 +153,9 @@
   function listSchoolProgress() {
     if (!isProduction()) return Promise.resolve(null);
     return teacherOverview().then(function (data) {
-      return Array.isArray(data.progress) ? data.progress : [];
+      var rows = Array.isArray(data.progress) ? data.progress : [];
+      rows.truncated = !!(data.truncated && data.truncated.progress);
+      return rows;
     });
   }
 
@@ -181,8 +197,13 @@
   function listWorks() {
     if (!isProduction()) return Promise.resolve(loadLocal(key("works")).slice(0, 200));
     return firestore().then(function (db) {
-      return db.collection("works").where("uid", "==", uid()).limit(200).get();
-    }).then(function (snap) { return rowsOf(snap).sort(byDateDesc("updatedAt")); });
+      return db.collection("works").where("uid", "==", uid()).limit(1001).get();
+    }).then(function (snap) {
+      var all = rowsOf(snap).sort(byDateDesc("updatedAt"));
+      var rows = all.slice(0, 200);
+      rows.truncated = all.length > 200;
+      return rows;
+    });
   }
   function deleteWork(id) {
     if (!isProduction()) {
@@ -235,8 +256,12 @@
   function getQuizResult(lessonId) {
     if (!isProduction()) return Promise.resolve(loadQuizCache()[lessonId] || null);
     return firestore().then(function (db) {
-      return db.collection("quizResults").doc(uid() + "_" + lessonId).get();
-    }).then(function (doc) { return doc.exists ? doc.data() : null; });
+      return db.collection("quizResults")
+        .where("uid", "==", uid()).where("lessonId", "==", lessonId).limit(1).get();
+    }).then(function (snap) {
+      var rows = rowsOf(snap);
+      return rows.length ? rows[0] : null;
+    });
   }
   function saveQuizResult(result) {
     var record = {
@@ -307,10 +332,55 @@
   }
   function deleteAssignment(id) {
     if (!isProduction()) {
+      var assignment = loadLocal(key("assignments")).filter(function (r) { return r.id === id; })[0];
+      if (assignment) {
+        var subs = loadLocal(key("submissions")).map(function (r) {
+          if (r.assignmentId !== id) return r;
+          var copy = {}; Object.keys(r).forEach(function (k) { copy[k] = r[k]; });
+          if (!copy.classId) copy.classId = assignment.classId || "";
+          if (!copy.assignmentTitle) copy.assignmentTitle = assignment.title || "";
+          return copy;
+        });
+        var subErr = saveOrReject(key("submissions"), subs);
+        if (subErr) return subErr;
+      }
       return saveOrReject(key("assignments"),
         loadLocal(key("assignments")).filter(function (r) { return r.id !== id; })) || Promise.resolve();
     }
-    return firestore().then(function (db) { return db.collection("assignments").doc(id).delete(); });
+    return firestore().then(function (db) {
+      return db.collection("assignments").doc(id).get().then(function (snap) {
+        if (!snap.exists) return null;
+        var assignment = snap.data() || {};
+        return db.collection("submissions")
+          .where("assignmentId", "==", id)
+          .where("schoolId", "==", schoolId())
+          .where("tenantId", "==", claims().tenantId || "")
+          .limit(1001).get().then(function (subSnap) {
+            if (subSnap.size > 1000) {
+              throw new Error("提出が多すぎるため削除できません。管理者に確認してください。");
+            }
+            var docs = [];
+            subSnap.forEach(function (doc) {
+              var d = doc.data() || {};
+              if (d.classId !== assignment.classId || d.assignmentTitle !== assignment.title) {
+                docs.push(doc);
+              }
+            });
+            function commitChunk(start) {
+              if (start >= docs.length) return Promise.resolve();
+              var batch = db.batch();
+              docs.slice(start, start + 400).forEach(function (doc) {
+                batch.update(doc.ref, {
+                  classId: assignment.classId || "",
+                  assignmentTitle: assignment.title || ""
+                });
+              });
+              return batch.commit().then(function () { return commitChunk(start + 400); });
+            }
+            return commitChunk(0);
+          });
+      }).then(function () { return db.collection("assignments").doc(id).delete(); });
+    });
   }
   function listAssignments(options) {
     var classIds = (options && options.classIds) || null;
@@ -326,19 +396,19 @@
       var queries = [];
       if (role === "school_admin" || role === "tenant_admin") {
         queries.push(db.collection("assignments").where("schoolId", "==", schoolId())
-          .where("tenantId", "==", claims().tenantId || "").limit(200).get());
+          .where("tenantId", "==", claims().tenantId || "").limit(501).get());
       } else {
         var ids = (classIds || []).slice(0, 30);
         for (var i = 0; i < ids.length; i += 10) {
           queries.push(db.collection("assignments")
             .where("classId", "in", ids.slice(i, i + 10))
             .where("schoolId", "==", schoolId())
-            .where("tenantId", "==", claims().tenantId || "").limit(200).get());
+            .where("tenantId", "==", claims().tenantId || "").limit(501).get());
         }
         if (role === "teacher") {
           queries.push(db.collection("assignments").where("createdBy", "==", uid())
             .where("schoolId", "==", schoolId())
-            .where("tenantId", "==", claims().tenantId || "").limit(200).get());
+            .where("tenantId", "==", claims().tenantId || "").limit(501).get());
         }
       }
       if (!queries.length) return [];
@@ -349,7 +419,10 @@
             if (r.schoolId === schoolId() && !seen[r.id]) { seen[r.id] = 1; rows.push(r); }
           });
         });
-        return rows.sort(byDateDesc("createdAt")).slice(0, 200);
+        var sorted = rows.sort(byDateDesc("createdAt"));
+        var out = sorted.slice(0, 200);
+        out.truncated = sorted.length > 200;
+        return out;
       });
     });
   }
@@ -362,9 +435,20 @@
     var record = {
       assignmentId: submission.assignmentId, uid: uid(), schoolId: schoolId(),
       tenantId: claims().tenantId || "",
+      classId: String(submission.classId || ""),
+      assignmentTitle: String(submission.assignmentTitle || "").slice(0, 200),
       status: submission.status || "submitted", code: code, updatedAt: nowIso()
     };
     if (!isProduction()) {
+      if (!record.classId || !record.assignmentTitle) {
+        var localAssignment = loadLocal(key("assignments")).filter(function (r) {
+          return r.id === record.assignmentId;
+        })[0];
+        if (localAssignment) {
+          record.classId = record.classId || localAssignment.classId || "";
+          record.assignmentTitle = record.assignmentTitle || localAssignment.title || "";
+        }
+      }
       var rows = loadLocal(key("submissions")).filter(function (r) {
         return !(r.assignmentId === record.assignmentId && r.uid === record.uid);
       });
@@ -376,8 +460,18 @@
       return saveOrReject(key("submissions"), rows.slice(0, 500)) || Promise.resolve(record);
     }
     return firestore().then(function (db) {
-      return db.collection("submissions").doc(record.assignmentId + "_" + uid())
-        .set(record, { merge: true });
+      var fill = (record.classId && record.assignmentTitle)
+        ? Promise.resolve()
+        : db.collection("assignments").doc(record.assignmentId).get().then(function (snap) {
+            if (!snap.exists) throw new Error("課題が見つかりませんでした。");
+            var assignment = snap.data() || {};
+            record.classId = assignment.classId || "";
+            record.assignmentTitle = String(assignment.title || "").slice(0, 200);
+          });
+      return fill.then(function () {
+        return db.collection("submissions").doc(record.assignmentId + "_" + uid())
+          .set(record, { merge: true });
+      });
     }).then(function () { return record; });
   }
   function listSubmissions(assignmentId) {
@@ -391,8 +485,27 @@
         .where("schoolId", "==", schoolId())
         .where("tenantId", "==", claims().tenantId || "");
       if (assignmentId) q = q.where("assignmentId", "==", assignmentId);
-      return q.limit(500).get();
-    }).then(rowsOf);
+      return q.limit(501).get();
+    }).then(function (snap) {
+      var all = rowsOf(snap);
+      var rows = all.slice(0, 500);
+      rows.truncated = all.length > 500;
+      return rows;
+    });
+  }
+  function listDeletedSubmissions() {
+    if (!isProduction()) {
+      var active = {};
+      loadLocal(key("assignments")).forEach(function (r) { active[r.id] = 1; });
+      return Promise.resolve(loadLocal(key("submissions")).filter(function (r) {
+        return !active[r.assignmentId];
+      }).slice(0, 500));
+    }
+    return judge("/teacher/deleted-submissions", {}).then(function (data) {
+      var rows = Array.isArray(data.rows) ? data.rows : [];
+      rows.truncated = !!data.truncated;
+      return rows;
+    });
   }
   function listMySubmissions() {
     if (!isProduction()) {
@@ -423,19 +536,23 @@
   function listSchoolProfiles() {
     if (!isProduction()) return Promise.resolve([]);
     return teacherOverview().then(function (data) {
-      return Array.isArray(data.profiles) ? data.profiles : [];
+      var rows = Array.isArray(data.profiles) ? data.profiles : [];
+      rows.truncated = !!(data.truncated && data.truncated.profiles);
+      return rows;
     }).catch(function () { return []; });
   }
   function ensureProfile() {
     if (!isProduction()) return Promise.resolve();
     var s = session(), c = claims();
     if (!c.role) return Promise.resolve();
+    var displayName = String(s.displayName || "");
+    var email = String(c.email || "");
     var record = {
       schoolId: schoolId(), tenantId: c.tenantId || "",
       role: c.role,
       classIds: myClassIds(),
-      displayName: String(s.displayName || "").slice(0, 100),
-      email: String(c.email || "").slice(0, 200),
+      displayName: displayName.indexOf("enc:") === 0 ? "" : displayName.slice(0, 100),
+      email: email.indexOf("enc:") === 0 ? "" : email.slice(0, 254),
       updatedAt: nowIso()
     };
     return firestore().then(function (db) {
@@ -460,6 +577,7 @@
     createAssignment: createAssignment, updateAssignment: updateAssignment,
     deleteAssignment: deleteAssignment, listAssignments: listAssignments,
     saveSubmission: saveSubmission, listSubmissions: listSubmissions,
+    listDeletedSubmissions: listDeletedSubmissions,
     listMySubmissions: listMySubmissions, setTeacherComment: setTeacherComment,
     listSchoolProfiles: listSchoolProfiles, ensureProfile: ensureProfile,
     clearDemoData: clearDemoData

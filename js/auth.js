@@ -190,25 +190,6 @@
       return null;
     });
   }
-  function signIn(provider, email, password) {
-    if (!configured) {
-      session = { demo: true, uid: "demo-user", email: "", claims: { role: "student" } };
-      return Promise.resolve(session);
-    }
-    return initFirebase().then(function (fb) {
-      if (provider === "email") {
-        return fb.boardAuth.signInWithEmailAndPassword(email, password).then(function (cred) {
-          return cred.user.getIdToken().then(function (idToken) { return exchangeAndSignIn(fb, idToken); });
-        });
-      }
-      var p = provider === "microsoft"
-        ? new firebase.auth.OAuthProvider("microsoft.com")
-        : new firebase.auth.GoogleAuthProvider();
-      return fb.boardAuth.signInWithPopup(p).then(function (cred) {
-        return cred.user.getIdToken().then(function (idToken) { return exchangeAndSignIn(fb, idToken); });
-      });
-    });
-  }
   function signOut() {
     session = null; restoreError = null;
     clearProdLocal();
@@ -221,7 +202,7 @@
     }).catch(function () {});
   }
   window.GakuCodeAuth = {
-    signIn: signIn, signOut: signOut, restore: restore,
+    signOut: signOut, restore: restore,
     configured: configured, demoForced: demoForced,
     getSession: function () { return session; },
     getRestoreError: function () { return restoreError; },
